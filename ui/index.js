@@ -75,22 +75,17 @@ function push(arr, v) {
   if (arr.length > HIST) arr.shift();
 }
 
-/* ── small render primitives ──────────────────────────────────────────── */
+/* ── small render primitives (ojee-ui v3) ────────────────────────────── */
 
-/* The console's readout tile: `.panel.corners` + `<i class="c">` for the
- * bracket marks, then `.stat` > `.label` / `.value` / `.meta`. This module
- * had its own `.lq-stat` / `.lq-k` / `.lq-v` / `.lq-sub` set that looked
- * close but tracked nothing, so LOQ's numbers and Home's never quite
- * matched. Same classes as home and agent now. */
+/* A v3 metric cell: .ml label, .mv figure with its unit in .u, .cap note.
+ * Cells sit in a .panel.lq-grid and are separated by hairlines, not boxed. */
 function stat(id, k, v, unit = '', sub = '') {
-  return `<div class="panel corners lq-stat" id="${id}"><i class="c"></i>
-    <div class="stat">
-      <span class="label">${esc(k)}</span>
-      <span class="value"><span data-v>${esc(v)}</span>${
-        unit ? `<sup style="font-size:0.9rem">${esc(unit)}</sup>` : ''}</span>
-      ${sub ? `<span class="meta" data-sub>${esc(sub)}</span>` : ''}
-    </div>
-  </div>`;
+  return `<div class="metric" id="${id}">
+      <div class="ml">${esc(k)}</div>
+      <div class="mv lg"><span data-v>${esc(v)}</span>${
+        unit ? `<span class="u">${esc(unit)}</span>` : ''}</div>
+      ${sub !== null ? `<div class="cap"><span data-sub>${esc(sub)}</span></div>` : ''}
+    </div>`;
 }
 
 function setStat(id, v, sub, band) {
@@ -103,125 +98,121 @@ function setStat(id, v, sub, band) {
     if (s && s.textContent !== String(sub)) s.textContent = sub;
   }
   if (band !== undefined) {
-    // `.is-warn` / `.is-err`, the design system's spelling. This module
-    // used data-heat="warn|hot", which nothing else in the console
-    // understood — and which had no CSS at all until recently.
-    el.classList.remove('is-warn', 'is-err');
-    if (band) el.classList.add(band === 'hot' ? 'is-err' : 'is-warn');
+    // v3 status on the figure and its label: .warn / .err — never colour
+    // alone, the number is right there.
+    const cls = band === 'hot' ? 'err' : band ? 'warn' : '';
+    for (const e of [el.querySelector('.mv'), el.querySelector('.ml')]) {
+      if (!e) continue;
+      e.classList.remove('warn', 'err');
+      if (cls) e.classList.add(cls);
+    }
   }
 }
 
 /* Writes both halves of a rate readout: the number into [data-v] and the
-   unit into the tile's <sup>. */
+   unit into the cell's .u. */
 function setRate(id, bps) {
   const [n, u] = splitRate(bps);
   setStat(id, n);
-  const sup = $(`#${id}`)?.querySelector('sup');
-  if (sup && sup.textContent !== u) sup.textContent = u;
+  const unit = $(`#${id}`)?.querySelector('.u');
+  if (unit && unit.textContent !== u) unit.textContent = u;
 }
 
 function sparkline(id, label, unit) {
-  return `<div class="panel chartcard">
-    <span class="label">${esc(label)}</span>
-    <span class="value"><span id="${id}-now">—</span><sup style="font-size:0.9rem">${esc(unit)}</sup></span>
-    <svg class="lq-spark" id="${id}" viewBox="0 0 300 46" preserveAspectRatio="none"
-         role="img" aria-label="${esc(label)} over the last 90 seconds"></svg>
+  return `<div class="panel lq-chart">
+    <div class="ml">${esc(label)}</div>
+    <div class="mv"><span id="${id}-now">—</span><span class="u">${esc(unit)}</span></div>
+    <div class="sp" id="${id}" role="img" aria-label="${esc(label)} over the last 90 seconds"></div>
   </div>`;
 }
 
-/** Draws into a fixed 300x46 viewBox — the SVG scales, the geometry does not,
- *  so the path never needs recomputing on resize. */
-function drawSpark(id, data, { min = 0, max = 100, stroke = 'var(--accent)' } = {}) {
-  const svg = $(`#${id}`);
-  if (!svg) return;
-  if (data.length < 2) { svg.innerHTML = ''; return; }
+/** v3 .sp into a fixed 300x48 viewBox: dashed midline, a 10% area, the
+ *  line, and the end dot. The SVG scales; the geometry never recomputes. */
+function drawSpark(id, data, { min = 0, max = 100 } = {}) {
+  const box = $(`#${id}`);
+  if (!box) return;
+  if (data.length < 2) { box.classList.add('empty'); box.innerHTML = ''; return; }
+  box.classList.remove('empty');
   const lo = Math.min(min, ...data);
   const hi = Math.max(max, ...data);
   const span = Math.max(1e-6, hi - lo);
   const step = 300 / Math.max(1, HIST - 1);
-  const pts = data.map((v, i) => {
-    const x = (i + (HIST - data.length)) * step;
-    const y = 44 - ((v - lo) / span) * 42;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const last = pts[pts.length - 1].split(',');
-  svg.innerHTML =
-    `<polyline points="${pts.join(' ')}" fill="none" stroke="${stroke}" stroke-width="1.5"
-       vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-     <circle cx="${last[0]}" cy="${last[1]}" r="2" fill="${stroke}"/>`;
+  const pts = data.map((v, i) => [(i + (HIST - data.length)) * step, 46 - ((v - lo) / span) * 44]);
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const [lx, ly] = pts[pts.length - 1];
+  box.innerHTML =
+    `<svg viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true">
+       <line class="t" x1="0" y1="24" x2="300" y2="24"/>
+       <path class="a" d="${d}L${lx.toFixed(1)},48L${pts[0][0].toFixed(1)},48Z"/>
+       <path class="l" d="${d}"/></svg>
+     <span class="end" style="top:${(ly / 48 * 100).toFixed(1)}%"></span>`;
 }
+
+const sec = (title, note = '', body = '') => `<section class="sec">
+    <div class="sh"><h2>${title}</h2>${note ? `<span class="note" ${note.startsWith('id=') ? note : ''}>${note.startsWith('id=') ? '—' : esc(note)}</span>` : ''}</div>
+    ${body}</section>`;
 
 function viewMonitor() {
   return `
-  <div class="stack-lg">
-    <div class="section-head"><span class="idx">A / MONITOR</span><h2 class="h2">Monitor</h2></div>
-    <div class="section-head"><span class="idx">A.1</span><h3 class="h2">CPU</h3><span class="spacer"></span>
-      <span class="meta" id="lq-cpu-model">—</span></div>
-    <div class="tiles">
-      ${stat('lq-cpu-usage', 'load', '—', '%')}
-      ${stat('lq-cpu-temp', 'temp', '—', '°C')}
-      ${stat('lq-cpu-w', 'package', '—', 'W', 'of — W limit')}
-      ${stat('lq-cpu-thr', 'throttle events', '—', '')}
-    </div>
-    <div class="lq-cores" id="lq-cores" role="img" aria-label="per-core load"></div>
+    ${sec('CPU', 'id="lq-cpu-model"', `<div class="panel">
+      <div class="lq-grid c4">
+        ${stat('lq-cpu-usage', 'Load', '—', '%', null)}
+        ${stat('lq-cpu-temp', 'Temperature', '—', '°C', null)}
+        ${stat('lq-cpu-w', 'Package', '—', 'W', 'of — W limit')}
+        ${stat('lq-cpu-thr', 'Throttle events', '—', '', null)}
+      </div>
+      <div class="lq-cores" id="lq-cores" role="img" aria-label="Per-core load"></div>
+    </div>`)}
 
-    <div class="section-head"><span class="idx">A.2</span><h3 class="h2">GPU</h3><span class="spacer"></span>
-      <span class="meta" id="lq-gpu-model">—</span></div>
-    <div class="tiles">
-      ${stat('lq-gpu-usage', 'load', '—', '%')}
-      ${stat('lq-gpu-temp', 'temp', '—', '°C')}
-      ${stat('lq-gpu-w', 'draw', '—', 'W')}
-      ${stat('lq-gpu-clk', 'core', '—', 'MHz', 'mem — MHz')}
-      ${stat('lq-gpu-vram', 'vram', '—', '', '— of —')}
-    </div>
+    ${sec('GPU', 'id="lq-gpu-model"', `<div class="panel lq-grid">
+        ${stat('lq-gpu-usage', 'Load', '—', '%', null)}
+        ${stat('lq-gpu-temp', 'Temperature', '—', '°C', null)}
+        ${stat('lq-gpu-w', 'Draw', '—', 'W', null)}
+        ${stat('lq-gpu-clk', 'Core clock', '—', 'MHz', 'mem — MHz')}
+        ${stat('lq-gpu-vram', 'VRAM', '—', '', '— of —')}
+      </div>`)}
 
-    <div class="grid grid--2">
-      ${sparkline('lq-sp-cput', 'cpu temperature', '°C')}
-      ${sparkline('lq-sp-gput', 'gpu temperature', '°C')}
-      ${sparkline('lq-sp-cpuu', 'cpu load', '%')}
-      ${sparkline('lq-sp-gpuu', 'gpu load', '%')}
-    </div>
+    ${sec('History', 'last 90 seconds', `<div class="lq-charts">
+      ${sparkline('lq-sp-cput', 'CPU temperature', '°C')}
+      ${sparkline('lq-sp-gput', 'GPU temperature', '°C')}
+      ${sparkline('lq-sp-cpuu', 'CPU load', '%')}
+      ${sparkline('lq-sp-gpuu', 'GPU load', '%')}
+    </div>`)}
 
-    <div class="section-head"><span class="idx">A.3</span><h3 class="h2">Cooling &amp; I/O</h3><span class="spacer"></span></div>
-    <div class="tiles">
-      ${stat('lq-fan-cpu', 'cpu fan', '—', 'rpm')}
-      ${stat('lq-fan-gpu', 'gpu fan', '—', 'rpm')}
-      ${stat('lq-net-rx', 'net down', '—', 'B/s')}
-      ${stat('lq-net-tx', 'net up', '—', 'B/s')}
-      ${stat('lq-dsk-r', 'disk read', '—', 'B/s')}
-      ${stat('lq-dsk-w', 'disk write', '—', 'B/s')}
-    </div>
-  </div>`;
+    ${sec('Cooling and I/O', '', `<div class="panel lq-grid">
+      ${stat('lq-fan-cpu', 'CPU fan', '—', 'rpm', null)}
+      ${stat('lq-fan-gpu', 'GPU fan', '—', 'rpm', null)}
+      ${stat('lq-net-rx', 'Network down', '—', 'B/s', null)}
+      ${stat('lq-net-tx', 'Network up', '—', 'B/s', null)}
+      ${stat('lq-dsk-r', 'Disk read', '—', 'B/s', null)}
+      ${stat('lq-dsk-w', 'Disk write', '—', 'B/s', null)}
+    </div>`)}`;
 }
 
 function viewBattery() {
   const h = snap?.battery?.history;
-  return `<div class="stack-lg">
-    <div class="section-head"><span class="idx">B / BATTERY</span><h2 class="h2">Battery</h2></div>
-    <div class="tiles">
-      ${stat('lq-bat-pct', 'charge', '—', '%')}
-      ${stat('lq-bat-status', 'status', '—')}
-      ${stat('lq-bat-w', 'flow', '—', 'W')}
-      ${stat('lq-bat-health', 'health', '—', '%')}
-      ${stat('lq-bat-cycles', 'cycles', '—')}
-    </div>
-    <div class="listrow">
-      <span class="listrow-name">Conservation mode</span>
-      <span class="meta">caps charging at ~80% to extend pack life</span>
-      <span class="listrow-v">${snap?.state?.conservation ? 'ON' : 'OFF'}</span>
-    </div>
-    ${h ? `<div class="section-head"><span class="idx">B.1</span><h3 class="h2">Health history</h3><span class="spacer"></span></div>
-    <div class="panel">
-      <div class="listrow"><span class="listrow-name">tracking since</span>
-        <span class="listrow-v">${esc(h.since || '—')}</span></div>
-      <div class="listrow"><span class="listrow-name">first reading</span>
-        <span class="listrow-v">${esc(h.first_h ?? '—')}%</span></div>
-      <div class="listrow"><span class="listrow-name">latest reading</span>
-        <span class="listrow-v">${esc(h.cur_h ?? '—')}%</span></div>
-      <div class="listrow"><span class="listrow-name">samples</span>
-        <span class="listrow-v">${esc(h.n ?? 0)}</span></div>
-    </div>` : ''}
-  </div>`;
+  const on = !!snap?.state?.conservation;
+  return `
+    ${sec('Battery', '', `<div class="panel lq-grid">
+      ${stat('lq-bat-pct', 'Charge', '—', '%', null)}
+      ${stat('lq-bat-status', 'Status', '—', '', null)}
+      ${stat('lq-bat-w', 'Flow', '—', 'W', null)}
+      ${stat('lq-bat-health', 'Health', '—', '%', null)}
+      ${stat('lq-bat-cycles', 'Cycles', '—', '', null)}
+    </div>`)}
+    ${sec('Charging', '', `<div class="panel">
+      <div class="set">
+        <div class="t">Conservation mode</div>
+        <div class="d">Caps charging at about 80% to extend the pack’s life. Change it in the desktop app.</div>
+        <div class="ctrl"><span class="tag${on ? ' ok' : ''}">${on ? 'On' : 'Off'}</span></div>
+      </div>
+    </div>`)}
+    ${h ? sec('Health history', '', `<div class="panel rows">
+      <div class="row"><span class="grow">Tracking since</span><span class="m">${esc(h.since || '—')}</span></div>
+      <div class="row"><span class="grow">First reading</span><span class="m">${esc(h.first_h ?? '—')}%</span></div>
+      <div class="row"><span class="grow">Latest reading</span><span class="m">${esc(h.cur_h ?? '—')}%</span></div>
+      <div class="row"><span class="grow">Samples</span><span class="m">${esc(h.n ?? 0)}</span></div>
+    </div>`) : ''}`;
 }
 
 function paint() {
@@ -256,7 +247,7 @@ function paint() {
       const cores = c.cores || [];
       if (grid.children.length !== cores.length) {
         grid.innerHTML = cores.map((_, i) =>
-          `<div class="lq-cell" title="core ${i}"><span></span></div>`).join('');
+          `<div class="lq-cell" title="Core ${i}"><span></span></div>`).join('');
       }
       cores.forEach((v, i) => {
         const cell = grid.children[i];
@@ -268,10 +259,10 @@ function paint() {
       });
     }
 
-    drawSpark('lq-sp-cput', hist.cpuTemp, { min: 30, max: 100, stroke: 'var(--warn)' });
-    drawSpark('lq-sp-gput', hist.gpuTemp, { min: 30, max: 95, stroke: 'var(--chart-3)' });
+    drawSpark('lq-sp-cput', hist.cpuTemp, { min: 30, max: 100 });
+    drawSpark('lq-sp-gput', hist.gpuTemp, { min: 30, max: 95 });
     drawSpark('lq-sp-cpuu', hist.cpuUsage, { min: 0, max: 100 });
-    drawSpark('lq-sp-gpuu', hist.gpuUsage, { min: 0, max: 100, stroke: 'var(--chart-2)' });
+    drawSpark('lq-sp-gpuu', hist.gpuUsage, { min: 0, max: 100 });
     const setNow = (id, v, d) => { const e = $(id); if (e) e.textContent = num(v, d); };
     setNow('#lq-sp-cput-now', snap.cpu?.tempC, 0);
     setNow('#lq-sp-gput-now', snap.gpu?.tempC, 0);
@@ -318,15 +309,15 @@ export default {
     }
 
     mountEl.innerHTML = `<div class="lq"><div id="lq-body">
-      <div class="skeleton" style="height:220px"></div>
+      <div class="skeleton" style="height:220px;border-radius:8px"></div>
     </div></div>`;
 
     try {
       snap = await ctx.api('/state');
       caps = snap.controls || {};
     } catch (e) {
-      mountEl.innerHTML = `<div class="alert alert--err">
-        <b>The LOQ agent is not answering.</b> ${esc(e.message)}</div>`;
+      mountEl.innerHTML = `<div class="panel"><div class="empty">
+        <b>The LOQ agent is not answering.</b> ${esc(e.message)}</div></div>`;
       return;
     }
 

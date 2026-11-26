@@ -1,46 +1,44 @@
+<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
 <title>LOQ · sign in</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;700;900&family=Major+Mono+Display&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/ojee-ui.css">
+<link rel="stylesheet" href="/ojee-ui3.css">
 
 <style>
   /* The gate is the only page this module styles itself — everything past it
      is the shared shell. Kept deliberately small. */
-  .gatewrap { min-height: 100dvh; display: grid; place-items: center; padding: var(--s-4); }
-  .gatebox { width: min(420px, 100%); }
-  .gatebox form { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-4); }
-  .gatebox .btn { width: 100%; justify-content: center; }
-  .gatenote { margin-top: var(--s-4); font-size: 0.62rem; line-height: 1.7; color: var(--dim); }
-  .gatenote code { color: var(--ink-2); }
+  .gatewrap { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+  .gatebox { width: min(400px, 100%); padding: 24px; display: grid; gap: 18px; }
+  .gatebox h1 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin-top: 10px; }
+  .gatebox .sub { color: var(--fg-2); margin-top: 4px; }
+  .gatebox form { display: grid; gap: 12px; }
+  .gatebox .input { width: 100%; height: 36px; }
+  .gatebox .btn { width: 100%; height: 36px; }
+  .gatenote { font-size: 12.5px; line-height: 1.55; color: var(--fg-3); }
+  .gatenote code, .gatebox code { font-family: var(--font-mono); font-size: .92em; color: var(--fg-2); }
+  .gerr { color: var(--err); font-size: 13px; }
 </style>
 
 <div class="gatewrap">
-  <main class="gatebox panel panel--glowtop stack">
-    <div class="titleblock">
-      <h1 class="h2">LOQ</h1>
-      <p class="meta">hardware control agent</p>
-    </div>
-
-    <div class="alert alert--info" role="status">
-      This agent is reachable only from the tailnet. The token is the one set as
-      <code>LOQ_TOKEN</code> on the service.
+  <main class="gatebox panel">
+    <div>
+      <span class="wm">loq<b>.</b><span>control</span></span>
+      <h1>Sign in to the agent</h1>
+      <p class="sub">Reachable only from the tailnet. The token is the one set as
+        <code>LOQ_TOKEN</code> on the service.</p>
     </div>
 
     <form id="f" autocomplete="off">
       <label class="field">
-        <span class="label">agent token</span>
+        <span class="lbl">Agent token</span>
         <input class="input" type="password" id="tok" name="token" required
                autocomplete="current-password" autofocus
                aria-describedby="err">
       </label>
-      <p class="alert alert--err" id="err" role="alert" hidden></p>
-      <button class="btn" type="submit" id="go">SIGN IN</button>
+      <p class="gerr" id="err" role="alert" hidden></p>
+      <button class="btn pri" type="submit" id="go">Sign in</button>
     </form>
 
     <p class="gatenote">
@@ -60,7 +58,7 @@
     e.preventDefault();
     err.hidden = true;
     go.disabled = true;
-    go.textContent = 'CHECKING…';
+    go.textContent = 'Checking…';
     try {
       const res = await fetch('/api/session', {
         method: 'POST',
@@ -74,7 +72,7 @@
       err.textContent = e2.message;
       err.hidden = false;
       go.disabled = false;
-      go.textContent = 'SIGN IN';
+      go.textContent = 'Sign in';
       document.getElementById('tok').select();
     }
   });

@@ -1,135 +1,52 @@
 /* ============================================================
-   ojee-loq — module styles.
-   Every value resolves to an ojee-ui token; the module owns its
-   layout and nothing else. The desktop app generates its Qt
-   palette from these same tokens (theme.py), which is what stops
-   the two surfaces drifting apart again.
+   ojee-loq — module styles, on ojee-ui v3.
+   Every value resolves to a v3 token; the module owns its layout
+   and nothing else, scoped under .lq. The desktop app generates
+   its Qt palette from the same tokens (theme.py), which is what
+   stops the two surfaces drifting apart.
    ============================================================ */
 
-.lq { display: flex; flex-direction: column; gap: var(--s-3); }
+.lq { display: flex; flex-direction: column; }
 
-/* ---------- readouts ---------- */
-/* Tabular figures everywhere a number changes in place. Proportional digits
-   re-flow the row on every tick — the old Qt app visibly jittered as 9 became
-   10 — and a readout that dances is harder to read than one that is still. */
-.lq-num,
-.lq .value,
-.lq .num,
-.lq-cell,
-.lq-proc td { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+/* readouts: tabular figures wherever a number changes in place */
+.lq .mv, .lq .num, .lq-cell { font-variant-numeric: tabular-nums; }
 
-/* `.panel.corners` supplies the frame and padding; this only keeps the
-   min-width that lets a tile shrink inside the grid, and the heat band
-   that setStat() toggles. */
-.lq-stat { min-width: 0; }
+/* ---------- metric grid: cells of one panel, hairlines between ---------- */
+.lq-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+.lq-grid > .metric { padding: 14px 16px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); margin: -1px 0 0 -1px; }
+@container app (min-width: 700px) { .lq-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container app (min-width: 1000px) { .lq-grid.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lq-grid .ml.warn { color: var(--warn); }
+.lq-grid .ml.err { color: var(--err); }
 
 /* ---------- core grid ---------- */
 .lq-cores {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
-  gap: 2px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+  gap: 3px; padding: 14px 16px; border-top: 1px solid var(--line);
 }
 .lq-cell {
-  aspect-ratio: 1; display: grid; place-items: center;
-  font-family: var(--mono); font-size: 0.56rem; font-weight: 700;
-  background: var(--cell-0); color: var(--cell-0-ink);
-  border: 1px solid var(--line-2);
-  transition: background var(--dur) linear, color var(--dur) linear;
+  aspect-ratio: 1; display: grid; place-items: center; border-radius: 3px;
+  font: 500 10.5px/1 var(--font-mono); color: var(--fg-3);
+  background: var(--raised);
+  transition: background-color 300ms ease, color 300ms ease;
 }
-.lq-cell[data-load="1"] { background: var(--cell-1); color: var(--cell-ink); }
-.lq-cell[data-load="2"] { background: var(--cell-2); color: var(--cell-ink); }
-.lq-cell[data-load="3"] { background: var(--cell-3); color: var(--cell-hot-ink); }
+.lq-cell[data-load="1"] { background: color-mix(in srgb, var(--raised), var(--fg) 18%); color: var(--fg); }
+.lq-cell[data-load="2"] { background: color-mix(in srgb, var(--raised), var(--fg) 42%); color: var(--fg); }
+.lq-cell[data-load="3"] { background: var(--fg); color: var(--inv-fg); }
+/* the mid step is light-ish in dark mode, so its ink flips dark there */
+:root[data-theme="dark"] .lq-cell[data-load="2"] { color: var(--inv-fg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lq-cell[data-load="2"] { color: var(--inv-fg); } }
 
-/* ---------- sparklines ---------- */
-.lq-spark { display: block; width: 100%; height: 46px; }
+/* ---------- charts ---------- */
+.lq-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container app (min-width: 700px) { .lq-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lq-chart { padding: 14px 16px 12px; }
+.lq-chart .sp { height: 48px; margin-top: 10px; }
 
-/* ---------- control rows ---------- */
-.lq-ctl {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3);
-  padding: 12px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line-2);
-}
-.lq-ctl + .lq-ctl { border-top: none; }
-.lq-ctl-txt { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.lq-ctl-name { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.1em;
-               text-transform: uppercase; color: var(--ink); }
-.lq-ctl-why { font-size: 0.64rem; color: var(--dim); }
-.lq-ctl-act { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.lq-ctl[data-adv="1"] { border-left: 2px solid var(--warn); }
+/* ---------- settings row value ---------- */
+.lq .set .ctrl .tag { font-family: var(--font-mono); }
 
-/* A slider plus its committed value. The value is OUTSIDE the input so it
-   still reads correctly while dragging, when the input's own value has moved
-   but nothing has been sent. */
-.lq-slider { display: flex; align-items: center; gap: 10px; min-width: 210px; }
-.lq-slider input[type="range"] { flex: 1 1 auto; min-width: 120px; }
-.lq-slider .lq-live {
-  font-family: var(--mono); font-size: 0.78rem; font-weight: 700;
-  color: var(--accent); min-width: 4.5ch; text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.lq-slider.is-dirty .lq-live { color: var(--warn); }
-
-/* ---------- pending / auto-revert ---------- */
-.lq-pending {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3);
-  padding: 12px 14px;
-  background: var(--err-wash);
-  border: 1px solid var(--warn);
-}
-.lq-pending .lq-count {
-  font-family: var(--mono); font-size: 1.1rem; font-weight: 700; color: var(--warn);
-  font-variant-numeric: tabular-nums; min-width: 4ch;
-}
-.lq-pending-txt { flex: 1 1 220px; min-width: 0; }
-.lq-pending .lq-acts { display: flex; gap: 8px; margin-left: auto; }
-
-/* ---------- process table ---------- */
-.lq-proc-bar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
-.lq-proc-bar .input { flex: 1 1 200px; min-width: 0; }
-.lq-proc-count { font-size: 0.64rem; color: var(--dim); white-space: nowrap; }
-
-.lq-proc-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--line-2); }
-.lq-proc { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.68rem; }
-.lq-proc thead th {
-  position: sticky; top: 0; z-index: 1;
-  background: var(--chrome-2); color: var(--dim);
-  text-align: left; padding: 8px 10px;
-  font-size: 0.58rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
-  border-bottom: 1px solid var(--line-strong);
-}
-.lq-proc td { padding: 6px 10px; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }
-.lq-proc tbody tr:hover td { background: var(--accent-03); color: var(--ink); }
-.lq-proc .lq-p-name { color: var(--ink); font-weight: 700; }
-.lq-proc .lq-p-cmd {
-  color: var(--dim); font-size: 0.62rem;
-  max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.lq-proc td.lq-r { text-align: right; }
-/* Not-ours rows are dimmed AND their kill button is absent with a reason in
-   the title — never colour alone. */
-.lq-proc tr[data-own="0"] { opacity: 0.5; }
-.lq-proc .lq-p-lock { color: var(--dim); font-size: 0.6rem; }
-
-/* ---------- misc ---------- */
-
-.lq-off { display: flex; gap: 10px; align-items: center; padding: 12px 14px;
-          background: var(--panel); border: 1px dashed var(--line-strong); }
-.lq-off .lq-off-txt { font-size: 0.66rem; color: var(--dim); }
-
-@media (max-width: 700px) {
-  .lq-ctl-act { margin-left: 0; width: 100%; }
-  .lq-slider { width: 100%; }
-  .lq-proc .lq-p-cmd, .lq-proc .lq-c-user { display: none; }
-  /* No nested scroller on a phone. A 60vh box inside a scrolling page
-     means a finger landing on the process list scrolls the list — or,
-     once the list is short enough not to overflow, scrolls nothing at
-     all — instead of the page. The table flows with the document here,
-     so the page is the only thing that scrolls. */
-  .lq-proc-wrap { max-height: none; overflow: visible; }
-}
-
-/* The chart card, the list row and the threshold states all moved into
-   ojee-ui (.chartcard, .listrow, .is-warn/.is-err) once agent turned out to
-   have grown its own copy of each. Only the trace's own spacing is local. */
-.chartcard .lq-spark { margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .lq-cell { transition: none; } }

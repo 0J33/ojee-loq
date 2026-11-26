@@ -11,7 +11,7 @@
   here is module-specific, so a module vendors it unchanged:
 
       cp node_modules/ojee-ui/standalone.html  public/index.html
-      cp node_modules/ojee-ui/ojee-ui.css      public/
+      cp ojee-ui/ojee-ui3.css ojee-ui/icons3.svg  public/   (+ ojee-ui/fonts/)
       cp node_modules/ojee-ui/chrome.js        public/
 
   Then serve public/ from the module's own server and set the two <meta>
@@ -27,74 +27,54 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#08080e">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
 
 <!-- Set these two per module. -->
 <meta name="ojee-module-base" content="">
 <meta name="ojee-module-title" content="LOQ">
 
-<title>LOQ · hardware control</title>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;700;900&family=Major+Mono+Display&display=swap" rel="stylesheet">
-<style>
-@font-face {
-  font-family: 'Departure Mono';
-  src: url('https://cdn.jsdelivr.net/gh/rektdeckard/departure-mono@main/public/assets/DepartureMono-Regular.woff2') format('woff2');
-  font-display: swap;
-}
-</style>
-
+<title>LOQ · hardware</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="ojee-ui.css">
-<!-- Optional branding overlay. Delete if you use the default theme. -->
-<link id="theme-link" rel="stylesheet" href="">
+<!-- ojee-ui v3, vendored (fonts are self-hosted in fonts/, never a CDN) -->
+<link rel="stylesheet" href="ojee-ui3.css">
+<style>
+  /* shell-only bits; module CSS lives in ui/loq.css */
+  .side .wm{font-size:16px}
+  .topbar .st{margin-left:auto;margin-right:8px}
+  .side-foot .m{font-size:12px}
+</style>
 </head>
-<body class="app grid-bg">
+<body>
+<div id="sprite-host" hidden></div>
+<a class="sr-only" href="#main">Skip to content</a>
 
-<!--
-  Shared icon sprite. A module appends its own <symbol>s here on mount; these
-  are the ones the shell itself references.
--->
-<svg class="sprite" id="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 9v5M12 17h.01"/></symbol>
-  <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 4h16M4 9h16M4 14h10M4 19h7"/></symbol>
-  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-5"/></symbol>
-  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M7.5 6.2a7.5 7.5 0 1 0 9 0"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1.5 5.5M20 5v6h-6"/></symbol>
-</svg>
+<div class="shell" id="app">
+  <aside class="side" aria-label="Primary">
+    <span class="wm">loq<b>.</b><span>control</span></span>
+    <nav id="side-nav"></nav>
+    <div class="grow"></div>
+    <div class="side-foot">
+      <div class="ln"><span class="dot" id="sb-dot"></span><span id="sb-conn">standalone</span></div>
+      <div class="ln"><span class="m" id="sb-updated">—</span></div>
+    </div>
+  </aside>
 
-<a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <span class="wm">loq<b>.</b><span>control</span></span>
+    <span class="st"><span class="dot" id="tb-dot"></span><span id="tb-conn">standalone</span></span>
+  </header>
 
-<div class="hudbar">
-  <span class="seg seg--accent seg--live"><b id="hud-state">booting</b></span>
-  <span class="seg hide-sm">mode <b>standalone</b></span>
-  <span class="seg hide-sm">version <b id="hud-version">–</b></span>
-  <span class="seg right">local <b id="hud-clock">--:--:--</b></span>
-</div>
+  <main class="main" id="main"><div class="page lq-page"><div id="view"></div></div></main>
 
-<nav class="nav" aria-label="Primary">
-  <span class="nav-logo" id="nav-logo">module</span>
-  <div class="nav-links" id="nav-links"></div>
-</nav>
-
-<main class="wrap" id="main"><div id="view"></div></main>
-
-<nav class="tabbar" id="tabbar" aria-label="Views"></nav>
-
-<div class="statusbar">
-  <span class="ok" id="sb-conn">standalone</span>
-  <span class="hide-sm" id="sb-note">no console attached</span>
-  <span class="right" id="sb-updated">—</span>
+  <nav class="tabbar" id="tabbar" aria-label="Views"></nav>
 </div>
 
 <div id="modal-root"></div>
 <div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <script type="module">
-import { ModuleHost, clock, esc, icon, onRoute, toast } from './chrome.js';
+import { ModuleHost, esc, onRoute, toast } from './chrome.js';
 
 const $ = (s) => document.querySelector(s);
 const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content || '';
@@ -106,19 +86,23 @@ const BASE = meta('ojee-module-base').replace(/\/+$/, '');
 const host = new ModuleHost({ el: $('#view'), base: BASE });
 let manifest = null;
 
-clock($('#hud-clock'));
+// v3 icons: inline the vendored sprite once, so <use href="#i-…"> resolves.
+fetch('icons3.svg').then((r) => r.text()).then((t) => { $('#sprite-host').outerHTML = t; }).catch(() => {});
 
 function renderNav(active) {
   const views = manifest?.views || [];
-  $('#nav-links').innerHTML = views.map((v) => `
-    <a class="nav-link${v.id === active ? ' active' : ''}" href="#/${esc(v.id)}">${esc(v.label)}</a>`).join('');
+  const ic = (v) => `<svg class="i" aria-hidden="true"><use href="#${esc(v.icon || 'i-grid')}"></use></svg>`;
+  $('#side-nav').innerHTML = views.map((v) => `
+    <a class="nav" href="#/${esc(v.id)}"${v.id === active ? ' aria-current="page"' : ''}>${ic(v)}<span>${esc(v.label)}</span></a>`).join('');
   $('#tabbar').innerHTML = views.slice(0, 5).map((v) => `
-    <button class="tabitem${v.id === active ? ' active' : ''}" data-goto="${esc(v.id)}">
-      ${icon(v.icon || 'i-grid', 'ic ic--lg')}<span>${esc(v.label)}</span>
-    </button>`).join('');
-  $('#tabbar').querySelectorAll('.tabitem').forEach((b) => {
-    b.addEventListener('click', () => { location.hash = `#/${b.dataset.goto}`; });
-  });
+    <a class="tab" href="#/${esc(v.id)}"${v.id === active ? ' aria-current="page"' : ''}>${ic(v)}<span>${esc(v.label)}</span></a>`).join('');
+}
+
+function setConn(text, state) {
+  for (const id of ['sb', 'tb']) {
+    $(`#${id}-conn`).textContent = text;
+    $(`#${id}-dot`).className = `dot${state ? ` ${state}` : ''}`;
+  }
 }
 
 async function boot() {
@@ -126,15 +110,13 @@ async function boot() {
     manifest = await (await fetch(`${BASE}/module.json`)).json();
   } catch (e) {
     host.error('Cannot read module.json', e.message, { retry: false });
-    $('#hud-state').textContent = 'error';
+    setConn('Agent not answering', 'err');
     return;
   }
 
   const title = meta('ojee-module-title') || manifest.name || manifest.id;
-  document.title = title;
-  $('#nav-logo').textContent = title;
-  $('#hud-version').textContent = manifest.version || '–';
-  $('#hud-state').textContent = 'standalone';
+  document.title = `${title} · hardware`;
+  setConn(`Standalone · v${manifest.version || '–'}`, 'ok');
 
   // Health is advisory here: a standalone module still renders its UI so you
   // can see WHY it is unhappy. Hiding the UI when the hardware is unplugged
@@ -142,8 +124,7 @@ async function boot() {
   try {
     const h = await (await fetch(`${BASE}${manifest.health || '/api/health'}`)).json();
     if (h && h.ok === false) {
-      $('#sb-conn').textContent = h.reason || 'degraded';
-      $('#sb-conn').classList.add('warn');
+      setConn(h.reason || 'Degraded', 'warn');
       toast('warn', 'Module degraded', h.reason || '');
     }
   } catch { /* the mount below will surface it */ }
@@ -155,7 +136,7 @@ async function boot() {
     const views = manifest.views || [];
     const view = views.some((v) => v.id === a) ? a : (views[0]?.id || null);
     renderNav(view);
-    $('#sb-updated').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    $('#sb-updated').textContent = `Opened ${new Date().toLocaleTimeString('en-GB', { hour12: false })}`;
 
     if (!mounted) {
       try {
