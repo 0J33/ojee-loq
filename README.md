@@ -20,12 +20,15 @@ reading no matter which one you are looking at. The desktop app and the web
 module use the same four views — **Monitor / Power / Battery / System** — so
 switching between them costs you nothing.
 
-The desktop app follows **ojee-ui v2**, the monochrome "instrument panel"
-system [ojee-console](https://github.com/0J33/ojee-console) uses: white on
-black, one face (Geist Mono), zero radius, and colour only for state. Its Qt
-palette is *generated from the vendored `ojee-ui2.css` tokens* at runtime
-(`theme.py`; `python3 theme.py` checks the fallback against the CSS), which is
-what stops it drifting from the console.
+The desktop app follows **ojee-ui v3**, the design system
+[ojee-console](https://github.com/0J33/ojee-console) uses since the 2026-11
+redesign: neutral greys in light and dark (it follows GNOME's colour scheme;
+`OJEE_THEME=light|dark` overrides), Geist for words and Geist Mono for
+numbers, hairlines and 6–8px radii, one cyan accent for focus, the active
+choice and the wordmark dot, and colour otherwise only for state. Its Qt
+palette is *generated from the vendored `ojee-ui3.css` tokens* at runtime
+(`theme.py`, with static Geist cuts in `fonts/`; `python3 theme.py` checks the
+fallback against the CSS), which is what stops it drifting from the console.
 
 ## Security model
 
