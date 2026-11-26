@@ -1294,7 +1294,8 @@ class CpuCoreGrid(QWidget):
             if v > 88:
                 bg, fg = T['RAMP_3'], T['INV_FG']
             elif v > 60:
-                bg, fg = T['RAMP_2'], T['FG']
+                # the mid step is light-ish in dark mode: dark ink there
+                bg, fg = T['RAMP_2'], (T['INV_FG'] if T['DARK'] else T['FG'])
             elif v > 25:
                 bg, fg = T['RAMP_1'], T['FG']
             else:

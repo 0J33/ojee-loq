@@ -263,8 +263,10 @@ Notes on the UI that are not obvious:
 - Readouts use tabular figures — the old Qt app visibly jittered as digits
   changed width, and a number that dances is harder to read than one that is
   still.
-- Themes live in `public/themes/`. `_template.css` documents every token you
-  need to define to rebrand it.
+- The standalone shell and the module are on **ojee-ui v3**: `public/` vendors
+  `ojee-ui3.css`, `icons3.svg` and the Geist fonts; light and dark follow the
+  OS. Inside the console the shell already loads v3, and `ui/loq.css` only adds
+  the module's own layout under `.lq`.
 
 ## How It Works
 
