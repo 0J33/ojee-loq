@@ -14,13 +14,9 @@ from collections import deque
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QFrame, QGridLayout, QSlider, QScrollArea, QMessageBox, QSizePolicy,
-    QProgressBar, QSystemTrayIcon, QMenu, QAction, QShortcut,
-    QTableWidget, QTableWidgetItem, QHeaderView, QLineEdit,
-    QAbstractItemView, QStackedWidget)
+    QProgressBar, QSystemTrayIcon, QMenu, QShortcut, QStackedWidget)
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import (QFont, QIcon, QPainter, QColor, QPen,
-                         QKeySequence, QPixmap, QLinearGradient,
-                         QRadialGradient, QBrush)
+from PyQt5.QtGui import QFont, QIcon, QPainter, QColor, QPen, QKeySequence, QPixmap
 
 
 class NoScrollSlider(QSlider):
@@ -133,12 +129,9 @@ def _build_icon():
 
 # ── Theme ─────────────────────────────────────────────────────────────
 
-# ojee-ui tokens (design-system/ojee-ui.css in pitvisor): cyan on
-# near-black, cream ink scale, zero radius, single accent.
-# The palette is generated from ojee-ui.css — see theme.py. It used to be
-# typed in here, and had silently drifted to a WARM near-black (#0e0d0a) while
-# the design system moved to the cool #08080e its own comment calls "NOT warm".
-# Nothing checked, so nobody noticed.
+# ojee-ui v2 tokens — the console's monochrome instrument panel: white on
+# black, one mono face, zero radius, colour only for state (ok/warn/err).
+# The palette is generated from the vendored ojee-ui2.css — see theme.py.
 # Hardware access lives in hardware.py so the desktop app and the web
 # agent read the SAME code. Two implementations of these sysfs paths
 # would give two subtly different views of one machine.
@@ -188,18 +181,32 @@ from theme import load_theme  # noqa: E402
 
 _cfg = load_config()
 T = load_theme()
+# v2 is one face at every size. The old display and HUD faces survive as
+# names so nothing has to change at the call sites, and resolve to it — the
+# same thing ojee-ui2.css does with --pixel and --hud.
 FONT = 'Geist Mono'
-FONT_DISPLAY = 'Major Mono Display'  # unicase pixel-ish display face
-FONT_HUD = 'Departure Mono'          # tiny instrument labels (web --hud)
+FONT_DISPLAY = FONT
+FONT_HUD = FONT
 
 
-def mkfont(size, bold=False, ls=0.0, family=None):
+def mkfont(size, bold=False, ls=0.0, family=None, weight=None):
     """Design-system font: Qt stylesheets ignore letter-spacing, so
-    tracked uppercase labels (web .label/.meta) need it on the QFont."""
-    f = QFont(family or FONT, size, QFont.Bold if bold else QFont.Normal)
+    tracked uppercase labels (web .label/.meta) need it on the QFont.
+
+    `bold` is v2's 900 — labels and button faces are Black, not Bold.
+    `weight` overrides it, e.g. QFont.Light for figures."""
+    w = weight if weight is not None else (QFont.Black if bold else QFont.Normal)
+    f = QFont(family or FONT, size, w)
     if ls:
         f.setLetterSpacing(QFont.AbsoluteSpacing, ls)
     return f
+
+
+def figure_font(size):
+    """v2 figures: a light weight, so a reading is a number and not a
+    headline. Geist Mono's digits are already fixed-width, which is what
+    keeps a changing value from moving the line."""
+    return QFont(FONT, size, QFont.Light)
 IDEAPAD = '/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00'
 MEM_LEVELS = [0, 9001, 11001, 12001]
 MEM_LABELS = ['Auto', '9 GHz', '11 GHz', '12 GHz']
@@ -208,14 +215,13 @@ MEM_LABELS = ['Auto', '9 GHz', '11 GHz', '12 GHz']
 # Crossover point between Auto and locked is at 90 MHz on the slider.
 
 
-# web .panel — a translucent tint over the page gradient, not a flat fill,
-# and a hover that lifts the border and washes the surface with accent.
-# Qt stylesheets DO take rgba(), so this composites for real: the gradient
-# and the dot grid read through the card exactly as they do in the browser.
+# v2 .panel: a 3% white face over the black ground, a near-invisible
+# hairline edge, and a hover that lifts the edge to --line-hover. Depth is
+# tonal and the border says where a surface ends — never a shadow.
 CARD_STYLE = f"""
     QFrame#card {{
         background-color: {T['PANEL_A']};
-        border: 1px solid {T['LINE_2']};
+        border: 1px solid {T['LINE']};
         border-radius: 0px;
     }}
     QFrame#card:hover {{
@@ -223,74 +229,81 @@ CARD_STYLE = f"""
         border-color: {T['LINE_HOVER']};
     }}
 """
+# Range input: a hairline track, the filled part in white, a square thumb.
 SLIDER_STYLE = f"""
     QSlider {{ background: transparent; border: none; min-height: 26px; }}
     QSlider::groove:horizontal {{
-        background: {T['BORDER']}; height: 6px; border-radius: 0px;
+        background: {T['BORDER']}; height: 2px; border-radius: 0px;
     }}
     QSlider::handle:horizontal {{
-        background: {T['ACCENT']}; width: 16px; height: 16px;
-        margin: -5px 0; border-radius: 0px;
+        background: {T['ACCENT']}; width: 14px; height: 14px;
+        margin: -6px 0; border-radius: 0px;
     }}
     QSlider::sub-page:horizontal {{
-        background: {T['ACCENT_DIM']}; border-radius: 0px;
+        background: {T['ACCENT']}; border-radius: 0px;
     }}
+    QSlider::handle:horizontal:disabled {{ background: {T['TEXT_MUTED']}; }}
+    QSlider::sub-page:horizontal:disabled {{ background: {T['TEXT_MUTED']}; }}
 """
-# Slightly taller / accent variant used by overclock sliders so the ticks
-# Qt draws under TicksBelow have room and the track reads more clearly.
-OC_SLIDER_STYLE = f"""
-    QSlider {{ background: transparent; border: none; min-height: 38px;
-               padding: 0; }}
-    QSlider::groove:horizontal {{
-        background: {T['BORDER']}; height: 6px; border-radius: 0px;
-    }}
-    QSlider::handle:horizontal {{
-        background: {T['ACCENT']}; width: 16px; height: 16px;
-        margin: -5px 0; border-radius: 0px;
-        border: 2px solid {T['BG']};
-    }}
-    QSlider::sub-page:horizontal {{
-        background: {T['ACCENT_DIM']}; border-radius: 0px;
-    }}
-    QSlider::tick-mark:horizontal {{
-        background: {T['BORDER']};
-    }}
-"""
+# The overclock sliders are taller so the ticks under them have room.
+OC_SLIDER_STYLE = SLIDER_STYLE.replace('min-height: 26px;',
+                                       'min-height: 34px; padding: 0;')
+# v2 .bar: a 4px track on --line-2 with a white fill.
 BAR_STYLE = f"""
     QProgressBar {{
-        background: {T['BORDER']}; border: none; border-radius: 0px;
-        max-height: 10px; min-height: 10px;
+        background: {T['LINE']}; border: none; border-radius: 0px;
+        max-height: 4px; min-height: 4px;
     }}
     QProgressBar::chunk {{
         background: {T['ACCENT']}; border-radius: 0px;
     }}
 """
+
+
+def bar_style(state=None):
+    """A .bar whose fill says a state: None (white), 'warn' or 'err'."""
+    fill = {'warn': T['WARN'], 'err': T['ERR']}.get(state, T['ACCENT'])
+    return (f'QProgressBar {{ background: {T["LINE"]}; border: none; '
+            f'border-radius: 0px; }} '
+            f'QProgressBar::chunk {{ background: {fill}; border-radius: 0px; }}')
+
+
+# Dialogs, menus and tooltips come up off the page, so they sit on --bg-2
+# (v2 "lift") with a hairline edge.
 MSG_STYLE = f"""
     QMessageBox {{ background-color: {T['CARD']}; }}
     QMessageBox QLabel {{ color: {T['TEXT']}; font-family: '{FONT}'; }}
     QMessageBox QPushButton {{
-        background-color: {T['BTN_DEF']}; color: {T['TEXT']};
+        background-color: transparent; color: {T['TEXT']};
         border: 1px solid {T['BORDER']}; border-radius: 0px;
-        padding: 6px 16px; font-family: '{FONT}'; min-width: 60px;
+        padding: 8px 18px; font-family: '{FONT}'; font-weight: 900;
+        min-width: 64px; min-height: 26px;
     }}
     QMessageBox QPushButton:hover {{
-        background-color: {T['BTN_HOVER']}; color: {T['ACCENT']};
+        background-color: {T['ACCENT03_A']}; color: {T['ACCENT']};
         border-color: {T['ACCENT']};
     }}
+    QMenu {{
+        background-color: {T['CARD']}; color: {T['TEXT_DIM']};
+        border: 1px solid {T['BORDER']}; font-family: '{FONT}';
+        padding: 4px 0;
+    }}
+    QMenu::item {{ padding: 7px 22px; }}
+    QMenu::item:selected {{ background: {T['ACCENT08_A']}; color: {T['ACCENT']}; }}
+    QMenu::separator {{ height: 1px; background: {T['RULE']}; margin: 4px 0; }}
     QToolTip {{
-        background-color: #000000; color: {T['ACCENT']};
-        border: 1px solid {T['ACCENT']}; border-radius: 0px;
+        background-color: {T['CARD']}; color: {T['TEXT']};
+        border: 1px solid {T['BORDER']}; border-radius: 0px;
         font-family: '{FONT}'; font-size: 8pt; padding: 4px 8px;
     }}
 """
 SCROLL_STYLE = f"""
     QScrollArea {{ border: none; background: {T['BG']}; }}
     QScrollBar:vertical {{
-        background: {T['BG']}; width: 6px; border: none;
+        background: {T['BG']}; width: 8px; border: none;
     }}
-    /* Dim by default, accent on hover. A full-height solid accent bar is
-       the brightest thing on screen and it is a scrollbar — it was pulling
-       the eye away from the readouts it sits next to. */
+    /* Grey at rest, white on hover. A full-height white bar would be the
+       brightest thing on screen, and it is a scrollbar. */
     QScrollBar::handle:vertical {{
         background: {T['BORDER']}; border-radius: 0px; min-height: 30px;
     }}
@@ -348,38 +361,74 @@ class StackedPages(QStackedWidget):
         return w.minimumSizeHint() if w else super().minimumSizeHint()
 
 
-class HudBar(QWidget):
-    """The console's top status strip, as a widget.
+def _chrome_label(text, color=None):
+    """v2 chrome type: 0.6rem caps at 0.16em, the floor only the bars use."""
+    lab = QLabel(text)
+    lab.setFont(mkfont(7, ls=1.6))
+    lab.setStyleSheet(
+        f'color: {color or T["TEXT_MUTED"]}; background: transparent;')
+    return lab
 
-    Every web surface opens with this: a thin tracked-uppercase band carrying
-    state, identity and the clock. The desktop app was the only surface
-    without it, which is most of why it read as a different product rather
-    than the same one in a different frame.
+
+class StateMark(QWidget):
+    """The v2 status mark: an 8px square in ok / warn / err, or dim when off.
+    Always beside a word that says the same thing — colour never carries a
+    state on its own."""
+
+    def __init__(self, size=8, parent=None):
+        super().__init__(parent)
+        self._size = size
+        self._color = T['TEXT_MUTED']
+        self.setFixedSize(size, size)
+
+    def set_state(self, state):
+        self._color = {'ok': T['OK'], 'warn': T['WARN'],
+                       'err': T['ERR']}.get(state, T['TEXT_MUTED'])
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(self._color))
+        p.end()
+
+
+class TopBar(QWidget):
+    """The console's top bar, as a widget: one opaque black 56px bar with a
+    hairline under it — the wordmark, the state segments, the clock.
+
+    It replaces the separate 30px HUD strip and the page title under it. In
+    v2 those are one bar, and the wordmark lives in it and nowhere else.
     """
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedHeight(30)
-        self.setAutoFillBackground(False)
+        self.setFixedHeight(56)
 
         row = QHBoxLayout(self)
-        row.setContentsMargins(16, 0, 16, 0)
-        row.setSpacing(26)
+        row.setContentsMargins(24, 0, 24, 0)
+        row.setSpacing(24)
 
-        def seg(text, accent=False):
-            lab = QLabel(text)
-            lab.setFont(mkfont(8, ls=2.6, family=FONT_HUD))
-            lab.setStyleSheet(
-                f'color: {T["ACCENT"] if accent else T["TEXT_MUTED"]}; background: transparent;')
-            return lab
+        mark = QLabel('loq.control')
+        mark.setFont(mkfont(15, ls=0.8))
+        mark.setStyleSheet(f'color: {T["TEXT"]}; background: transparent;')
+        row.addWidget(mark)
+        row.addSpacing(8)
 
-        self._state = seg('NOMINAL', accent=True)
-        row.addWidget(self._state)
-        row.addWidget(seg(f'HOST {os.uname().nodename}'))
-        self._profile = seg('PROFILE —')
+        # STATE: the one segment that can carry a hue, and only when the
+        # machine is actually in a state worth reporting.
+        state = QHBoxLayout(); state.setSpacing(8)
+        self._mark = StateMark(6)
+        self._mark.set_state('ok')
+        state.addWidget(self._mark, 0, Qt.AlignVCenter)
+        self._state = _chrome_label('NOMINAL', T['TEXT_DIM'])
+        state.addWidget(self._state)
+        row.addLayout(state)
+
+        row.addWidget(self._segment('HOST', os.uname().nodename))
+        self._profile = self._segment('PROFILE', '—')
         row.addWidget(self._profile)
         row.addStretch()
-        self._clock = seg('')
+        self._clock = _chrome_label('', T['TEXT_DIM'])
         row.addWidget(self._clock)
 
         self._tick = QTimer(self)
@@ -387,35 +436,82 @@ class HudBar(QWidget):
         self._tick.start(1000)
         self._paint_clock()
 
+    @staticmethod
+    def _segment(key, value):
+        # Key in dim, value in ink-2: the same split the console's bar uses.
+        lab = QLabel()
+        lab.setFont(mkfont(7, ls=1.6))
+        lab.setStyleSheet('background: transparent;')
+        lab.setTextFormat(Qt.RichText)
+        lab._key = key
+        TopBar._write(lab, value)
+        return lab
+
+    @staticmethod
+    def _write(lab, value):
+        lab.setText(f'<span style="color:{T["TEXT_MUTED"]}">{lab._key}</span>'
+                    f'&nbsp;&nbsp;<span style="color:{T["TEXT_DIM"]}">'
+                    f'{str(value).upper()}</span>')
+
     def _paint_clock(self):
         self._clock.setText(time.strftime('LOCAL %H:%M:%S'))
 
-    def set_state(self, text, ok=True):
+    def set_state(self, text, state='ok'):
+        """state is 'ok', 'warn' or 'err'; the text always says it too."""
+        key = (text, state)
+        if getattr(self, '_last', None) == key:
+            return
+        self._last = key
         self._state.setText(text.upper())
-        self._state.setStyleSheet(
-            f'color: {T["ACCENT"] if ok else T["CORE_MAX"]}; background: transparent;')
+        self._mark.set_state(state)
+        color = {'warn': T['WARN'], 'err': T['ERR']}.get(state, T['TEXT_DIM'])
+        self._state.setStyleSheet(f'color: {color}; background: transparent;')
 
     def set_profile(self, name):
-        self._profile.setText(f'PROFILE {str(name or "—").upper()}')
+        self._write(self._profile, str(name or '—'))
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor(T['CARD']))
-        pen = QPen(QColor(T['BORDER']))
-        pen.setWidth(1)
-        p.setPen(pen)
+        p.fillRect(self.rect(), QColor(T['BG']))
+        p.setPen(QPen(QColor(T['RULE']), 1))
         p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
         p.end()
 
 
+class StatusBar(QWidget):
+    """v2 .statusbar: the 24px chrome strip on the bottom edge."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(26)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(24, 0, 24, 0)
+        row.setSpacing(20)
+        row.addWidget(_chrome_label('MADE BY OJEE'))
+        row.addStretch()
+        link = QLabel(
+            f'<a href="https://ojee.net" style="color: {T["TEXT_DIM"]}; '
+            f'text-decoration: none;">OJEE.NET</a>')
+        link.setFont(mkfont(7, ls=1.6))
+        link.setOpenExternalLinks(True)
+        link.setStyleSheet('background: transparent;')
+        row.addWidget(link)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(T['BG']))
+        p.setPen(QPen(QColor(T['RULE']), 1))
+        p.drawLine(0, 0, self.width(), 0)
+        p.end()
+
+
 class NavTabs(QWidget):
-    """The web shell's .nav-link row, as a widget.
+    """v2 .tabs — the view strip under the top bar.
 
     Not a QTabWidget: that paints its own frame and tab shapes from the
     platform style, which is exactly the native chrome this design system
-    replaces — it would look like a different application bolted on. This is
-    a plain button row with an accent underline on the active one, matching
-    the web module's nav so the two surfaces read as one product.
+    replaces. It is a row of caps labels; the active one is white with a 1px
+    white rule under it, the rest dim, all on one hairline.
     """
 
     changed = pyqtSignal(int)
@@ -426,18 +522,20 @@ class NavTabs(QWidget):
         self._active = 0
 
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(2)
+        row.setContentsMargins(24, 0, 24, 0)
+        row.setSpacing(0)
 
         for i, text in enumerate(labels):
             b = QPushButton(text)
-            b.setFont(mkfont(9, bold=True, ls=2.0))
+            b.setFont(mkfont(8, bold=True, ls=2.0))
             b.setCursor(Qt.PointingHandCursor)
             b.setCheckable(True)
-            # 44px: the same minimum hit area the web design system uses. A
-            # tab you have to aim at is a tab you mis-click.
+            # 44px: the design system's minimum hit area.
             b.setMinimumHeight(44)
-            b.setFocusPolicy(Qt.StrongFocus)
+            # Tab key only: a clicked tab is not "focused" in any useful
+            # sense, and with click focus the first tab kept drawing its
+            # focus ring while another view was showing.
+            b.setFocusPolicy(Qt.TabFocus)
             b.clicked.connect(lambda _=False, n=i: self.setActive(n))
             row.addWidget(b)
             self._buttons.append(b)
@@ -453,20 +551,14 @@ class NavTabs(QWidget):
                 QPushButton {{
                     background: transparent;
                     border: none;
-                    border-bottom: 2px solid {T['ACCENT'] if on else 'transparent'};
+                    border-bottom: 1px solid {T['ACCENT'] if on else 'transparent'};
                     color: {T['ACCENT'] if on else T['TEXT_MUTED']};
-                    padding: 0 16px;
-                    text-align: center;
+                    padding: 0 20px;
                 }}
                 QPushButton:hover {{ color: {T['TEXT']}; }}
-                /* A visible focus ring, because the terminal aesthetic
-                   otherwise leans entirely on hover — which does not exist
-                   for keyboard users. */
-                QPushButton:focus {{
-                    border: 1px solid {T['ACCENT']};
-                    border-bottom: 2px solid {T['ACCENT']};
-                    color: {T['TEXT']};
-                }}
+                /* The global v2 focus ring: a white outline, because hover
+                   does not exist for keyboard users. */
+                QPushButton:focus {{ border: 1px solid {T['ACCENT']}; }}
             """)
 
     def setActive(self, index):
@@ -481,6 +573,13 @@ class NavTabs(QWidget):
     def active(self):
         return self._active
 
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(T['BG']))
+        p.setPen(QPen(QColor(T['RULE']), 1))
+        p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
+        p.end()
+
 
 class MetaLabel(QLabel):
     """web .meta — uppercase, always.
@@ -494,96 +593,65 @@ class MetaLabel(QLabel):
         super().setText((text or '').upper())
 
 
-class CornerFrame(QFrame):
-    """web .corners — the four 14px accent brackets on a metric tile.
+class ToggleSwitch(QPushButton):
+    """v2 .toggle: a 44x22 square track with a 14px square knob, and the
+    state word beside it.
 
-    The web build frames a readout with brackets rather than a full border;
-    it is the single most recognisable thing about a tile there, and the
-    desktop drew a plain box instead. Qt has no ::before/::after, so the
-    brackets are painted.
+    Off: panel face, line-strong edge, grey knob on the left. On: accent-08
+    face, white edge, white knob on the right. The word is ON/OFF, so the
+    state reads without relying on the knob position alone.
     """
 
-    BRACKET = 14
-    INSET = 0
+    TRACK_W, TRACK_H, KNOB = 44, 22, 14
 
-    def paintEvent(self, e):
-        super().paintEvent(e)
+    def __init__(self, parent=None):
+        super().__init__('OFF', parent)
+        self.setFixedSize(84, 30)
+        self.setFont(mkfont(8, bold=True, ls=1.5))
+        self.setCursor(Qt.PointingHandCursor)
+        self._switch_state = None
+        self._hover = False
+
+    def enterEvent(self, e):
+        self._hover = True; self.update(); super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hover = False; self.update(); super().leaveEvent(e)
+
+    def paintEvent(self, event):
+        on = bool(self._switch_state)
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, False)
-        pen = QPen(QColor(T['ACCENT']))
-        pen.setWidth(1)
-        p.setPen(pen)
-        w, h, b, i = self.width(), self.height(), self.BRACKET, self.INSET
-        x0, y0, x1, y1 = i, i, w - 1 - i, h - 1 - i
-        for (cx, cy, dx, dy) in ((x0, y0, 1, 1), (x1, y0, -1, 1),
-                                 (x0, y1, 1, -1), (x1, y1, -1, -1)):
-            p.drawLine(cx, cy, cx + dx * b, cy)
-            p.drawLine(cx, cy, cx, cy + dy * b)
+        w, h = self.width(), self.height()
+        tx = w - self.TRACK_W - 1
+        ty = (h - self.TRACK_H) // 2
+        face = QColor(T['PRESSED'] if on else T['PANEL'])
+        edge = QColor(T['ACCENT'] if on or self._hover else T['BORDER'])
+        p.fillRect(tx, ty, self.TRACK_W, self.TRACK_H, face)
+        p.setPen(QPen(edge, 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(tx, ty, self.TRACK_W - 1, self.TRACK_H - 1)
+        kx = tx + (self.TRACK_W - self.KNOB - 4 if on else 4)
+        p.fillRect(kx, ty + 4, self.KNOB, self.KNOB,
+                   QColor(T['ACCENT'] if on else T['TEXT_DIM']))
+        p.setFont(self.font())
+        p.setPen(QColor(T['TEXT'] if on else T['TEXT_MUTED']))
+        fm = p.fontMetrics()
+        label = self.text()
+        p.drawText(tx - 10 - fm.horizontalAdvance(label),
+                   (h + fm.ascent() - fm.descent()) // 2, label)
+        if self.hasFocus():
+            p.setPen(QPen(QColor(T['ACCENT']), 1))
+            p.drawRect(tx - 3, ty - 3, self.TRACK_W + 5, self.TRACK_H + 5)
         p.end()
 
 
 class GridBackdrop(QWidget):
-    """The page background: gradient, accent glow, then the dot grid.
-
-    This used to fill a flat --bg and tile opaque dots over it. The web page
-    is three layers — a vertical --bg-0 -> --bg-1 gradient, a large soft
-    accent glow up and to the right, and an 18px dot grid — and every surface
-    stacked on it is translucent, so the gradient reads through the cards.
-    Flattening all of that is most of why the desktop looked matte and dead
-    beside the page it mirrors.
-
-    The dots are painted with alpha onto the gradient rather than baked into
-    an opaque tile, so they darken and lighten with it the way they do in CSS.
-    """
-
-    _dots = None
-
-    @classmethod
-    def dot_tile(cls):
-        """18px transparent tile with one dot — matches .grid-bg's spacing."""
-        if cls._dots is None:
-            t = QPixmap(18, 18)
-            t.fill(Qt.transparent)
-            p = QPainter(t)
-            c = QColor(T['BG_0'])
-            m = re.match(r'rgba\(([^)]+)\)', T['DOT_A'])
-            if m:
-                parts = [x.strip() for x in m.group(1).split(',')]
-                c = QColor(int(parts[0]), int(parts[1]), int(parts[2]),
-                           int(parts[3]) if len(parts) > 3 else 255)
-            p.fillRect(0, 0, 1, 1, c)
-            p.end()
-            cls._dots = t
-        return cls._dots
+    """The page ground. In v2 it is one flat black field: no gradient, no
+    glow, no dot grid — the v1 layers that used to be painted here."""
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
-        r = self.rect()
-
-        # 1. linear-gradient(180deg, --bg-0, --bg-1)
-        g = QLinearGradient(0, r.top(), 0, r.bottom())
-        g.setColorAt(0.0, QColor(T['BG_0']))
-        g.setColorAt(1.0, QColor(T['BG_1']))
-        p.fillRect(r, QBrush(g))
-
-        # 2. radial-gradient(1200x800 at 70% 26%, --glow-faint, transparent 60%)
-        m = re.match(r'rgba\(([^)]+)\)', T['GLOW_A'])
-        if m:
-            parts = [x.strip() for x in m.group(1).split(',')]
-            glow = QColor(int(parts[0]), int(parts[1]), int(parts[2]),
-                          int(parts[3]) if len(parts) > 3 else 255)
-            clear = QColor(glow); clear.setAlpha(0)
-            cx, cy = r.width() * 0.70, r.height() * 0.26
-            rad = max(r.width(), 1) * 0.85
-            rg = QRadialGradient(cx, cy, rad)
-            rg.setColorAt(0.0, glow)
-            rg.setColorAt(0.6, clear)
-            rg.setColorAt(1.0, clear)
-            p.fillRect(r, QBrush(rg))
-
-        # 3. the dot grid, over both
-        p.drawTiledPixmap(r, self.dot_tile())
+        p.fillRect(self.rect(), QColor(T['BG']))
         p.end()
 
 
@@ -618,12 +686,13 @@ class TempGraph(QWidget):
         ml, mb = 35, 20
         gw, gh = w - ml - 8, h - mb - 6
         mx = 105
-        # horizontal grid + Y labels
+        gw -= 52                       # room for the end labels
+        # horizontal grid + Y labels (v2 .gridline: line-strong, dotted)
         for t in (25, 50, 75, 100):
             y = int(6 + gh * (1 - t / mx))
             grid = QColor(T['GR_GRID']); grid.setAlpha(110)
             p.setPen(QPen(grid, 1, Qt.DotLine))
-            p.drawLine(ml, y, w - 5, y)
+            p.drawLine(ml, y, ml + gw, y)
             p.setPen(QPen(QColor(T['GR_TEXT']), 1))
             p.setFont(QFont(FONT_HUD, 7))
             p.drawText(0, y + 4, f'{t}\u00b0')
@@ -642,20 +711,33 @@ class TempGraph(QWidget):
         cpu_pts = points(self.cpu) if len(self.cpu) >= 2 else []
         gpu_pts = points(self.gpu) if len(self.gpu) >= 2 else []
 
+        # The Grey Ladder Rule: series 1 is white, series 2 a step down the
+        # ladder, and each is named by a label at its end — never by hue.
+        series = ((cpu_pts, self.cpu, 'CPU', QColor(T['CHART_1'])),
+                  (gpu_pts, self.gpu, 'GPU', QColor(T['CHART_4'])))
+
         def draw(pts, color):
             if not pts:
                 return
-            p.setPen(QPen(QColor(color), 2))
+            p.setPen(QPen(color, 1.5))
             for i in range(len(pts) - 1):
                 p.drawLine(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1])
 
-        draw(cpu_pts, '#00ffff')
-        draw(gpu_pts, '#ffd700')
-        p.setFont(QFont(FONT_HUD, 7))
-        p.setPen(QPen(QColor('#00ffff'), 1))
-        p.drawText(ml + 5, h - 4, 'CPU')
-        p.setPen(QPen(QColor('#ffd700'), 1))
-        p.drawText(ml + 40, h - 4, 'GPU')
+        for pts, _data, _name, color in series:
+            draw(pts, color)
+        p.setFont(QFont(FONT, 7))
+        fm0 = p.fontMetrics()
+        ends = [(pts[-1][1], f'{name} {int(data[-1])}\u00b0', color)
+                for pts, data, name, color in series if pts]
+        # keep the two end labels from landing on each other
+        if len(ends) == 2 and abs(ends[0][0] - ends[1][0]) < fm0.height():
+            hi, lo = sorted(ends, key=lambda e: e[0])
+            mid = (hi[0] + lo[0]) / 2
+            ends = [(mid - fm0.height() / 2, hi[1], hi[2]),
+                    (mid + fm0.height() / 2, lo[1], lo[2])]
+        for y, text, color in ends:
+            p.setPen(QPen(color, 1))
+            p.drawText(ml + gw + 8, int(y + fm0.ascent() / 2 - 1), text)
 
         # hover crosshair
         if self._hover_x is None or self._hover_x < ml or self._hover_x > ml + gw:
@@ -676,30 +758,28 @@ class TempGraph(QWidget):
         # dots + tooltip text
         cv = self.cpu[best_i] if best_i < len(self.cpu) else None
         gv = self.gpu[best_i] if best_i < len(self.gpu) else None
+        # square marks, like every other mark in v2
         if cv is not None and cpu_pts:
-            p.setBrush(QColor('#00ffff')); p.setPen(QPen(QColor(T['BG']), 1.2))
             cy = cpu_pts[best_i][1]
-            p.drawEllipse(hx - 3, cy - 3, 6, 6)
+            p.fillRect(hx - 3, cy - 3, 6, 6, QColor(T['CHART_1']))
         if gv is not None and gpu_pts:
-            p.setBrush(QColor('#ffd700')); p.setPen(QPen(QColor(T['BG']), 1.2))
             gy = gpu_pts[best_i][1]
-            p.drawEllipse(hx - 3, gy - 3, 6, 6)
+            p.fillRect(hx - 3, gy - 3, 6, 6, QColor(T['CHART_4']))
         parts = []
         if cv is not None: parts.append(f'CPU {int(cv)}\u00b0')
         if gv is not None: parts.append(f'GPU {int(gv)}\u00b0')
         if not parts:
             return
         text = '  '.join(parts)
-        p.setFont(QFont(FONT, 8, QFont.Bold))
+        p.setFont(QFont(FONT, 8))
         fm = p.fontMetrics()
         tw = fm.horizontalAdvance(text) + 10
         th = fm.height() + 4
         lx = hx + 8
         if lx + tw > w - 4: lx = hx - tw - 8
         ly = 6
-        bg = QColor(T['CARD']); bg.setAlpha(235)
-        p.setPen(QPen(QColor(T['BORDER']), 1)); p.setBrush(bg)
-        p.drawRoundedRect(lx, ly, tw, th, 0, 0)
+        p.setPen(QPen(QColor(T['BORDER']), 1)); p.setBrush(QColor(T['CARD']))
+        p.drawRect(lx, ly, tw, th)
         p.setPen(QPen(QColor(T['TEXT'])))
         p.drawText(lx + 5, ly + fm.ascent() + 2, text)
 
@@ -807,12 +887,12 @@ class Sparkline(QWidget):
       - Hover crosshair + value tooltip when mouse is over the graph
     """
 
-    def __init__(self, max_pts=60, color='#00ffff', height=46,
+    def __init__(self, max_pts=60, color=None, height=46,
                  fixed_max=None, fmt=None, color2=None,
                  label1='', label2=''):
         super().__init__()
         self.max_pts = max_pts
-        self.color = color
+        self.color = color or T['CHART_1']
         self.color2 = color2          # if set, a second series is drawn
         self.label1 = label1
         self.label2 = label2
@@ -887,31 +967,29 @@ class Sparkline(QWidget):
                 pts.append((x, y))
             return pts
 
-        def draw_series(series, color, alpha_fill=60):
+        def draw_series(series, color, alpha_fill=20):
             if len(series) < 2:
                 return None
             pts = build_pts(series)
+            # v2 .spark-fill: a flat 8% wash under the line. No gradient —
+            # gradients wash a surface, and v2 does not wash surfaces.
             fill = QColor(color); fill.setAlpha(alpha_fill)
-            end = QColor(color);  end.setAlpha(0)
-            grad = QLinearGradient(0, 0, 0, h)
-            grad.setColorAt(0.0, fill)
-            grad.setColorAt(1.0, end)
             path = QPainterPath()
             path.moveTo(pts[0][0], h)
             for x, y in pts:
                 path.lineTo(x, y)
             path.lineTo(pts[-1][0], h)
             path.closeSubpath()
-            p.fillPath(path, grad)
-            p.setPen(QPen(QColor(color), 1.6))
+            p.fillPath(path, fill)
+            p.setPen(QPen(QColor(color), 1.5))
             for i in range(len(pts) - 1):
                 p.drawLine(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1])
             return pts
 
-        # When two series share a chart, dim fills so they don't fight
-        fill_a = 60 if not has2 else 35
+        # When two series share a chart, only the first carries a fill
+        fill_a = 20
         pts = draw_series(self.data, self.color, alpha_fill=fill_a)
-        pts2 = draw_series(self.data2, self.color2, alpha_fill=fill_a) if has2 else None
+        pts2 = draw_series(self.data2, self.color2, alpha_fill=0) if has2 else None
 
         # ── hover crosshair + value ─────────────────────────────────
         if self._hover_x is None or not (0 <= self._hover_x < w):
@@ -926,16 +1004,12 @@ class Sparkline(QWidget):
         cross = QColor(T['TEXT']); cross.setAlpha(120)
         p.setPen(QPen(cross, 1))
         p.drawLine(hx, 0, hx, h)
-        # dot on series 1
-        p.setBrush(QColor(self.color))
-        p.setPen(QPen(QColor(T['BG']), 1.2))
-        p.drawEllipse(hx - 3, hy - 3, 6, 6)
-        # dot on series 2
+        # square mark on series 1
+        p.fillRect(hx - 3, hy - 3, 6, 6, QColor(self.color))
+        # and on series 2
         if pts2 and best_i < len(pts2):
             hx2, hy2 = pts2[best_i]
-            p.setBrush(QColor(self.color2))
-            p.setPen(QPen(QColor(T['BG']), 1.2))
-            p.drawEllipse(hx2 - 3, hy2 - 3, 6, 6)
+            p.fillRect(hx2 - 3, hy2 - 3, 6, 6, QColor(self.color2))
         if has2:
             v1 = self.data[best_i]
             v2 = self.data2[best_i] if best_i < len(self.data2) else 0
@@ -944,7 +1018,7 @@ class Sparkline(QWidget):
             text = f'{t1} · {t2}'
         else:
             text = self.fmt(self.data[best_i])
-        p.setFont(QFont(FONT, 8, QFont.Bold))
+        p.setFont(QFont(FONT, 8))
         fm = p.fontMetrics()
         tw = fm.horizontalAdvance(text) + 8
         th = fm.height() + 2
@@ -952,10 +1026,9 @@ class Sparkline(QWidget):
         if lx + tw > w:
             lx = hx - tw - 6
         ly = max(0, min(hy, hy2 if pts2 else hy) - th - 2)
-        bg = QColor(T['CARD']); bg.setAlpha(230)
         p.setPen(QPen(QColor(T['BORDER']), 1))
-        p.setBrush(bg)
-        p.drawRoundedRect(lx, ly, tw, th, 0, 0)
+        p.setBrush(QColor(T['CARD']))
+        p.drawRect(lx, ly, tw, th)
         p.setPen(QPen(QColor(T['TEXT'])))
         p.drawText(lx + 4, ly + fm.ascent() + 1, text)
 
@@ -1036,23 +1109,17 @@ class CpuCoreGrid(QWidget):
         for i, v in enumerate(self.values):
             v = max(0, min(100, v))
             x, y, cw, ch = self._cell_rect(i)
-            # .coregrid thresholds: idle / med / hi / max
+            # .coregrid thresholds: idle / med / hi / max, each with the
+            # label ink v2 pairs with that step (black only on white)
             if v > 88:
-                bg, fg = T['CORE_MAX'], '#000000'
+                bg, fg = T['CORE_MAX'], T['CELL_HOT_INK']
             elif v > 60:
-                bg, fg = T['CORE_HI'], '#000000'
+                bg, fg = T['CORE_HI'], T['CELL_INK']
             elif v > 25:
-                bg, fg = T['CORE_MED'], '#000000'
+                bg, fg = T['CORE_MED'], T['CELL_INK']
             else:
-                bg, fg = T['CORE_LO'], T['GR_TEXT']
+                bg, fg = T['CORE_LO'], T['CELL_0_INK']
             p.fillRect(x, y, cw, ch, QColor(bg))
-            if v > 88:
-                # stand-in for the web box-shadow glow on .max cells
-                glow = QColor(T['CORE_MAX'])
-                glow.setAlpha(110)
-                p.setPen(QPen(glow, 1))
-                p.setBrush(Qt.NoBrush)
-                p.drawRect(x - 1, y - 1, cw + 1, ch + 1)
             text = str(i)
             p.setPen(QPen(QColor(fg)))
             p.drawText(x + (cw - fm.horizontalAdvance(text)) // 2,
@@ -1066,7 +1133,7 @@ class CpuCoreGrid(QWidget):
         p.setPen(QPen(hi, 1)); p.setBrush(Qt.NoBrush)
         p.drawRect(x, y, cw - 1, ch - 1)
         text = f'CORE {i} · {self.values[i]}%'
-        p.setFont(QFont(FONT, 8, QFont.Bold))
+        p.setFont(QFont(FONT, 8))
         fm2 = p.fontMetrics()
         tw = fm2.horizontalAdvance(text) + 10
         th = fm2.height() + 4
@@ -1074,370 +1141,11 @@ class CpuCoreGrid(QWidget):
         if lx + tw > self.width():
             lx = max(0, x - tw - 6)
         ly = min(max(0, y), max(0, self.height() - th))
-        bg2 = QColor(T['CARD']); bg2.setAlpha(235)
-        p.setPen(QPen(QColor(T['BORDER']), 1)); p.setBrush(bg2)
+        p.setPen(QPen(QColor(T['BORDER']), 1)); p.setBrush(QColor(T['CARD']))
         p.drawRect(lx, ly, tw, th)
         p.setPen(QPen(QColor(T['TEXT'])))
         p.drawText(lx + 5, ly + fm2.ascent() + 2, text)
 
-
-# ── Process Manager Window ────────────────────────────────────────────
-
-class ProcessManagerWindow(GridBackdrop):
-    """Full system process manager with sortable table, search, and kill."""
-
-    _COLS = ['PID', 'Name', 'User', 'CPU %', 'MEM %', 'Memory', 'Status',
-             'Command']
-    _KEYS = ['pid', 'name', 'user', 'cpu_pct', 'mem_pct', 'mem_kb', 'state',
-             'cmdline']
-    _STATES = {'R': 'Running', 'S': 'Sleeping', 'D': 'Disk Wait',
-               'Z': 'Zombie', 'T': 'Stopped', 't': 'Tracing',
-               'X': 'Dead', 'I': 'Idle'}
-
-    def __init__(self, parent=None):
-        super().__init__(parent, Qt.Window)
-        self.setWindowTitle('Process Manager / LOQ Control')
-        self.setWindowIcon(_build_icon())
-        self.setMinimumSize(960, 640)
-        # bg comes from GridBackdrop.paintEvent (dot grid)
-        self._prev_times = {}
-        self._n_cpus = os.cpu_count() or 1
-        self._prev_total = self._read_cpu_total()
-        self._sort_col = 3
-        self._sort_order = Qt.DescendingOrder
-        self._uid_cache = {}
-        self._all_procs = []
-        self._build_ui()
-        self._refresh()
-        self._timer = QTimer()
-        self._timer.timeout.connect(self._refresh)
-        self._timer.start(2000)
-
-    @staticmethod
-    def _read_cpu_total():
-        try:
-            with open('/proc/stat') as f:
-                parts = f.readline().split()
-            return sum(int(x) for x in parts[1:])
-        except Exception:
-            return 0
-
-    def _resolve_uid(self, uid):
-        if uid not in self._uid_cache:
-            try:
-                self._uid_cache[uid] = pwd.getpwuid(uid).pw_name
-            except KeyError:
-                self._uid_cache[uid] = str(uid)
-        return self._uid_cache[uid]
-
-    def _build_ui(self):
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 16, 16, 16)
-        lay.setSpacing(12)
-
-        title = QLabel('process manager')
-        title.setFont(QFont(FONT_DISPLAY, 14))
-        title.setStyleSheet(
-            f'color: {T["TEXT"]}; letter-spacing: 2px;')
-        lay.addWidget(title)
-
-        tb = QHBoxLayout()
-        tb.setSpacing(10)
-        self._search = QLineEdit()
-        self._search.setPlaceholderText('Search processes...')
-        self._search.setFont(QFont(FONT, 10))
-        self._search.setStyleSheet(f"""
-            QLineEdit {{
-                background: {T['CARD']}; color: {T['TEXT']};
-                border: 1px solid {T['BORDER']}; border-radius: 0px;
-                padding: 8px 12px;
-            }}
-            QLineEdit:focus {{
-                border-color: {T['ACCENT']}; background: {T['BTN_HOVER']};
-            }}
-        """)
-        self._search.textChanged.connect(self._apply_filter)
-        tb.addWidget(self._search)
-
-        kill_btn = QPushButton('END PROCESS')
-        kill_btn.setFont(mkfont(9, bold=True, ls=1.5))
-        kill_btn.setCursor(Qt.PointingHandCursor)
-        kill_btn.setMinimumHeight(36)
-        # ghost-danger (web .btn--danger): red ink, faint red border;
-        # hover inverts to red fill / black text
-        kill_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: #ff0000;
-                border: 1px solid #620d0a; border-radius: 0px;
-                padding: 8px 16px;
-            }}
-            QPushButton:hover {{
-                background: #ff0000; color: #000000;
-                border-color: #ff0000;
-            }}
-        """)
-        kill_btn.clicked.connect(self._kill_selected)
-        tb.addWidget(kill_btn)
-
-        fkill_btn = QPushButton('FORCE KILL')
-        fkill_btn.setFont(mkfont(9, bold=True, ls=1.5))
-        fkill_btn.setCursor(Qt.PointingHandCursor)
-        fkill_btn.setMinimumHeight(36)
-        # filled-danger: the destructive primary, red fill / black text
-        fkill_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: #ff0000; color: #000000;
-                border: 1px solid #ff0000; border-radius: 0px;
-                padding: 8px 16px;
-            }}
-            QPushButton:hover {{ background: #ff5050; border-color: #ff5050; }}
-        """)
-        fkill_btn.clicked.connect(lambda: self._kill_selected(force=True))
-        tb.addWidget(fkill_btn)
-
-        lay.addLayout(tb)
-
-        self._count_lbl = QLabel('0 processes')
-        self._count_lbl.setFont(QFont(FONT, 9))
-        self._count_lbl.setStyleSheet(f'color: {T["TEXT_MUTED"]};')
-        lay.addWidget(self._count_lbl)
-
-        self._table = QTableWidget()
-        self._table.setColumnCount(len(self._COLS))
-        self._table.setHorizontalHeaderLabels(self._COLS)
-        self._table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self._table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self._table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self._table.verticalHeader().setVisible(False)
-        self._table.setShowGrid(False)
-        self._table.setSortingEnabled(False)
-        self._table.setAlternatingRowColors(True)
-        self._table.horizontalHeader().sectionClicked.connect(
-            self._on_header_click)
-        self._table.setColumnWidth(0, 70)
-        self._table.setColumnWidth(1, 150)
-        self._table.setColumnWidth(2, 80)
-        self._table.setColumnWidth(3, 70)
-        self._table.setColumnWidth(4, 70)
-        self._table.setColumnWidth(5, 90)
-        self._table.setColumnWidth(6, 80)
-        self._table.horizontalHeader().setStretchLastSection(True)
-        self._table.setStyleSheet(f"""
-            QTableWidget {{
-                background-color: {T['CARD']};
-                alternate-background-color: {T['BG']};
-                border: 1px solid {T['BORDER']};
-                color: {T['TEXT']};
-                font-family: '{FONT}'; font-size: 9pt;
-            }}
-            QTableWidget::item {{ padding: 2px 8px; border: none; }}
-            QTableWidget::item:selected {{
-                background-color: {T['ACCENT']}; color: {T['BTN_ACT_T']};
-            }}
-            QHeaderView::section {{
-                background-color: {T['CARD']}; color: {T['TEXT_DIM']};
-                border: none; border-bottom: 2px solid {T['BORDER']};
-                padding: 6px 8px; font-family: '{FONT}';
-                font-size: 9pt; font-weight: bold;
-            }}
-            QHeaderView::section:hover {{ color: {T['TEXT']}; }}
-            QScrollBar:vertical {{
-                background: {T['CARD']}; width: 6px; border: none;
-            }}
-            QScrollBar::handle:vertical {{
-                background: {T['ACCENT']}; border-radius: 0px;
-                min-height: 30px;
-            }}
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-                height: 0;
-            }}
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
-                background: none;
-            }}
-        """)
-        lay.addWidget(self._table)
-
-        QShortcut(QKeySequence('Ctrl+F'), self).activated.connect(
-            self._search.setFocus)
-        QShortcut(QKeySequence('Escape'), self).activated.connect(self.close)
-        QShortcut(QKeySequence('Delete'), self).activated.connect(
-            self._kill_selected)
-
-    def _get_processes(self):
-        total_mem = 1
-        try:
-            with open('/proc/meminfo') as f:
-                for line in f:
-                    if line.startswith('MemTotal:'):
-                        total_mem = int(line.split()[1]); break
-        except Exception:
-            pass
-
-        total_cpu = self._read_cpu_total()
-        total_delta = max(total_cpu - self._prev_total, 1)
-        self._prev_total = total_cpu
-        new_times = {}
-        procs = []
-
-        for entry in os.listdir('/proc'):
-            if not entry.isdigit():
-                continue
-            pid = int(entry)
-            try:
-                with open(f'/proc/{pid}/stat') as f:
-                    stat = f.read()
-                name = stat[stat.index('(') + 1:stat.rindex(')')]
-                fields = stat[stat.rindex(')') + 2:].split()
-                cpu_time = int(fields[11]) + int(fields[12])
-                new_times[pid] = cpu_time
-                prev = self._prev_times.get(pid, cpu_time)
-                cpu_pct = max(0.0, (cpu_time - prev)
-                              / total_delta * 100)
-
-                rss_kb, uid = 0, 0
-                with open(f'/proc/{pid}/status') as f:
-                    for sline in f:
-                        if sline.startswith('VmRSS:'):
-                            rss_kb = int(sline.split()[1])
-                        elif sline.startswith('Uid:'):
-                            uid = int(sline.split()[1])
-
-                try:
-                    with open(f'/proc/{pid}/cmdline') as f:
-                        cmdline = f.read().replace('\0', ' ').strip()
-                except Exception:
-                    cmdline = ''
-
-                procs.append({
-                    'pid': pid, 'name': name,
-                    'user': self._resolve_uid(uid),
-                    'cpu_pct': round(cpu_pct, 1),
-                    'mem_pct': round(rss_kb / total_mem * 100, 1),
-                    'mem_kb': rss_kb,
-                    'state': self._STATES.get(fields[0], fields[0]),
-                    'cmdline': cmdline or name,
-                })
-            except (FileNotFoundError, ProcessLookupError,
-                    PermissionError, ValueError, IndexError):
-                continue
-
-        self._prev_times = new_times
-        return procs
-
-    def _refresh(self):
-        self._all_procs = self._get_processes()
-        self._update_table()
-
-    def _update_table(self):
-        procs = list(self._all_procs)
-        key = self._KEYS[self._sort_col]
-        rev = self._sort_order == Qt.DescendingOrder
-        procs.sort(key=lambda p: (p[key] if not isinstance(p[key], str)
-                                  else p[key].lower()), reverse=rev)
-
-        filt = self._search.text().lower()
-        if filt:
-            procs = [p for p in procs
-                     if filt in p['name'].lower()
-                     or filt in str(p['pid'])
-                     or filt in p['cmdline'].lower()
-                     or filt in p['user'].lower()]
-
-        sel_pid = None
-        row = self._table.currentRow()
-        if row >= 0:
-            item = self._table.item(row, 0)
-            if item:
-                sel_pid = item.data(Qt.UserRole)
-        vpos = self._table.verticalScrollBar().value()
-
-        self._table.setRowCount(len(procs))
-        new_row = -1
-        for i, p in enumerate(procs):
-            if p['pid'] == sel_pid:
-                new_row = i
-            mem_txt = (f'{p["mem_kb"] / 1048576:.1f} GB'
-                       if p['mem_kb'] >= 1048576
-                       else f'{p["mem_kb"] / 1024:.0f} MB'
-                       if p['mem_kb'] >= 1024
-                       else f'{p["mem_kb"]} KB')
-            vals = [str(p['pid']), p['name'], p['user'],
-                    f'{p["cpu_pct"]:.1f}', f'{p["mem_pct"]:.1f}',
-                    mem_txt, p['state'], p['cmdline']]
-            data = [p['pid'], None, None, p['cpu_pct'], p['mem_pct'],
-                    p['mem_kb'], None, None]
-            for c, (txt, d) in enumerate(zip(vals, data)):
-                it = QTableWidgetItem(txt)
-                if d is not None:
-                    it.setData(Qt.UserRole, d)
-                it.setForeground(QColor(T['TEXT']))
-                self._table.setItem(i, c, it)
-
-        if new_row >= 0:
-            self._table.selectRow(new_row)
-        self._table.verticalScrollBar().setValue(vpos)
-
-        arrows = {Qt.AscendingOrder: ' \u25b2', Qt.DescendingOrder: ' \u25bc'}
-        for c, col_name in enumerate(self._COLS):
-            lbl = col_name + (arrows[self._sort_order]
-                              if c == self._sort_col else '')
-            self._table.horizontalHeaderItem(c).setText(lbl)
-
-        total = len(self._prev_times)
-        shown = len(procs)
-        self._count_lbl.setText(
-            f'{shown} / {total} processes (filtered)' if filt
-            else f'{total} processes')
-
-    def _on_header_click(self, col):
-        if col == self._sort_col:
-            self._sort_order = (Qt.AscendingOrder
-                                if self._sort_order == Qt.DescendingOrder
-                                else Qt.DescendingOrder)
-        else:
-            self._sort_col = col
-            self._sort_order = (Qt.DescendingOrder if col in (0, 3, 4, 5)
-                                else Qt.AscendingOrder)
-        self._update_table()
-
-    def _apply_filter(self):
-        self._update_table()
-
-    def _kill_selected(self, force=False):
-        row = self._table.currentRow()
-        if row < 0:
-            return
-        pid_item = self._table.item(row, 0)
-        name_item = self._table.item(row, 1)
-        if not pid_item:
-            return
-        pid = pid_item.data(Qt.UserRole) or int(pid_item.text())
-        name = name_item.text() if name_item else str(pid)
-        verb = 'Force kill' if force else 'End'
-        msg = QMessageBox(self)
-        msg.setStyleSheet(MSG_STYLE)
-        msg.setWindowTitle(f'{verb} Process')
-        msg.setText(f'{verb} {name} (PID {pid})?')
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        if msg.exec_() != QMessageBox.Yes:
-            return
-        sig = 9 if force else 15
-        try:
-            os.kill(pid, sig)
-        except ProcessLookupError:
-            pass
-        except PermissionError:
-            subprocess.run(['sudo', 'kill', f'-{sig}', str(pid)],
-                           stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-        self._refresh()
-
-    def closeEvent(self, event):
-        self._timer.stop()
-        event.accept()
-
-
-# ── Main Window ───────────────────────────────────────────────────────
 
 class LOQControl(QWidget):
     _update_done = pyqtSignal(str)
@@ -1477,16 +1185,18 @@ class LOQControl(QWidget):
         self._battery_spark_last = 0.0
         self.rapl = get_rapl_info()
         self._update_done.connect(self._on_update_done)
-        self._proc_manager = None
         log_battery_history(self.bat_path)
         self.initUI()
         self._setup_tray()
         self._setup_shortcuts()
         self._auto_apply_oc()
-        # Restore slider positions from config
-        pl = self.cfg.get('oc_power_limit', 0)
-        gc = self.cfg.get('oc_gpu_clock', 0)
-        mc = self.cfg.get('oc_mem_clock_idx', 0)
+        # Restore slider positions from config — only when auto-apply is on,
+        # because only then were those values actually applied. Otherwise the
+        # sliders would show an overclock that is not in effect.
+        applied = self.cfg.get('auto_apply_oc', False)
+        pl = self.cfg.get('oc_power_limit', 0) if applied else 0
+        gc = self.cfg.get('oc_gpu_clock', 0) if applied else 0
+        mc = self.cfg.get('oc_mem_clock_idx', 0) if applied else 0
         # Restore the slider positions silently (blockSignals avoids
         # re-applying the OC), then re-evaluate each AUTO chip against
         # the freshly-loaded value — otherwise the chip stays lit from
@@ -1513,17 +1223,29 @@ class LOQControl(QWidget):
             self.mc_slider.blockSignals(False)
             self.mc_val.setText(MEM_LABELS[mc])
         _sync_auto(getattr(self, 'mc_auto_btn', None), self.mc_slider)
+        # IN EFFECT was painted before the sliders were restored above;
+        # repaint it against the restored values.
+        self.refresh_oc_live()
+        # Start with focus on the page, not on the first tab — otherwise its
+        # focus ring shows until something else is clicked.
+        self._scroll.setFocus()
 
     def initUI(self):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # The strip sits OUTSIDE the scroll area, edge to edge, exactly as it
-        # does on the web: it is chrome, not content, and it must not scroll
-        # away with the cards.
-        self.hud = HudBar()
+        # Chrome — the top bar and the view strip — sits OUTSIDE the scroll
+        # area, as it does in the console: opaque, edge to edge, and it does
+        # not scroll away with the panels.
+        self.hud = TopBar()
         outer.addWidget(self.hud)
+
+        # Four views instead of eleven stacked cards in one scroll. Sensors,
+        # profile, overclock, keyboard and battery in one column meant
+        # scrolling past a live graph to find conservation mode.
+        self.tabs = NavTabs(['MONITOR', 'POWER', 'BATTERY', 'SYSTEM'])
+        outer.addWidget(self.tabs)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -1531,39 +1253,8 @@ class LOQControl(QWidget):
         scroll.setStyleSheet(SCROLL_STYLE)
         container = GridBackdrop()
         root = QVBoxLayout(container)
-        root.setSpacing(12)
-        root.setContentsMargins(24, 24, 24, 24)
-
-        # web .nav-logo: lowercase major-mono brand with accent dot
-        title = QLabel(
-            f'loq<span style="color: {T["ACCENT"]};">.</span>control')
-        title.setFont(QFont(FONT_DISPLAY, 18))
-        title.setStyleSheet(
-            f'color: {T["TEXT"]}; background: transparent; letter-spacing: 3px;')
-        root.addWidget(title)
-        sub = QLabel('LENOVO LOQ // SYSTEM CONTROLS')
-        sub.setFont(mkfont(9, ls=2.0, family=FONT_HUD))
-        sub.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; background: transparent; '
-            f'margin-bottom: 4px; letter-spacing: 2px;')
-        root.addWidget(sub)
-
-        # Four views instead of eleven stacked cards in one scroll.
-        #
-        # The old layout put sensors, activity, temperatures, battery,
-        # profile, GPU mode, overclock, keyboard, toggles, processes and
-        # updates in a single column, so finding conservation mode meant
-        # scrolling past a live graph every time. These are the same four
-        # views the web module has — Monitor / Power / Battery / System — so
-        # the two surfaces are one mental model rather than two.
-        self.tabs = NavTabs(['MONITOR', 'POWER', 'BATTERY', 'SYSTEM'])
-        root.addWidget(self.tabs)
-
-        sep = QFrame()
-        sep.setFixedHeight(1)
-        sep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-        root.addWidget(sep)
-        root.addSpacing(12)
+        root.setSpacing(16)
+        root.setContentsMargins(24, 24, 24, 16)
 
         self.pages = StackedPages()
         self.pages.setStyleSheet('background: transparent;')
@@ -1581,7 +1272,6 @@ class LOQControl(QWidget):
             # SYSTEM — everything about the machine rather than its load.
             [(self._build_kbd_card(), 1),
              (self._build_toggles_card(), 1),
-             (self._build_proc_manager_card(), 2),
              (self._build_updates_card(), 2)],
         ):
             self.pages.addWidget(self._page(cards))
@@ -1590,28 +1280,6 @@ class LOQControl(QWidget):
         root.addWidget(self.pages)
         root.addStretch()
 
-        # web footer: hairline on top, meta left, accent label link right
-        fsep = QFrame()
-        fsep.setFixedHeight(1)
-        fsep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-        root.addSpacing(12)
-        root.addWidget(fsep)
-        frow = QHBoxLayout()
-        frow.setContentsMargins(0, 10, 0, 0)
-        made = QLabel('MADE BY OJEE')
-        made.setFont(mkfont(8, ls=1.5, family=FONT_HUD))
-        made.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; background: transparent;')
-        link = QLabel(
-            f'<a href="https://ojee.net" style="color: {T["ACCENT"]}; '
-            f'text-decoration: none;">OJEE.NET</a>')
-        link.setFont(mkfont(8, bold=True, ls=2.0))
-        link.setOpenExternalLinks(True)
-        link.setStyleSheet('background: transparent;')
-        frow.addWidget(made)
-        frow.addStretch()
-        frow.addWidget(link)
-        root.addLayout(frow)
         disclaimer = QLabel(
             '\u201cLOQ\u201d and the LOQ logo are trademarks of Lenovo. '
             'Not affiliated with or endorsed by Lenovo.')
@@ -1620,10 +1288,12 @@ class LOQControl(QWidget):
         disclaimer.setWordWrap(True)
         disclaimer.setStyleSheet(
             f'color: {T["TEXT_MUTED"]}; background: transparent; '
-            f'padding: 0 20px 4px 20px;')
+            f'padding: 8px 20px 0 20px;')
         root.addWidget(disclaimer)
         scroll.setWidget(container)
-        outer.addWidget(scroll)
+        self._scroll = scroll
+        outer.addWidget(scroll, 1)
+        outer.addWidget(StatusBar())
 
         self.refresh_all()
         self.sensor_timer = QTimer()
@@ -1633,52 +1303,62 @@ class LOQControl(QWidget):
         # AC plug/unplug — a cheap sysfs read is enough to keep the UI
         # in sync without listening on D-Bus.
         self.sensor_timer.timeout.connect(self.refresh_profile)
+        # IN EFFECT only matters while the Power view is on screen, and it
+        # costs an nvidia-smi call, so it is not polled otherwise.
+        self.sensor_timer.timeout.connect(
+            lambda: self.pages.currentIndex() == 1 and self.isVisible()
+            and self.refresh_oc_live())
         self.sensor_timer.start(3000)
 
     # ── widget helpers ────────────────────────────────────────────────
 
-    def _btn(self, text, fs=10):
-        # ghost button (web .btn--ghost): uppercase tracked label,
-        # hover = accent ink + accent border + cyan-tint fill
+    def _btn(self, text, fs=8):
+        # v2 .btn--ghost: transparent face, ink caps at 900 / 2px tracking,
+        # a line-strong edge; hover takes edge and text to white over the
+        # 3% wash. 44px is the design system's minimum hit area.
         b = QPushButton(text.upper())
-        b.setMinimumHeight(36)
-        b.setFont(mkfont(fs, bold=True, ls=1.2))
+        b.setMinimumHeight(44)
+        b.setFont(mkfont(fs, bold=True, ls=2.0))
         b.setCursor(Qt.PointingHandCursor)
-        b.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {T['BTN_DEF']}; color: {T['TEXT_DIM']};
-                border: 1px solid {T['BORDER']}; border-radius: 0px;
-                padding: 7px 6px;
-            }}
-            QPushButton:hover {{
-                background-color: {T['BTN_HOVER']}; color: {T['ACCENT']};
-                border-color: {T['ACCENT']};
-            }}
-        """)
+        b.setStyleSheet(self._ghost_css())
         return b
 
-    def _header(self, text, idx=None):
-        """web .section-head — an accent index, the title, and a rule under it.
-
-        This was the title alone. Every view in the web build opens with
-        `A.1  CPU`: the index in accent HUD type, the title beside it, a
-        hairline below. Without it the desktop's cards ran together and did
-        not look like the same product as the page they mirror.
+    @staticmethod
+    def _ghost_css():
+        return f"""
+            QPushButton {{
+                background-color: transparent; color: {T['TEXT']};
+                border: 1px solid {T['BORDER']}; border-radius: 0px;
+                padding: 8px 14px;
+            }}
+            QPushButton:hover {{
+                background-color: {T['ACCENT03_A']}; color: {T['ACCENT']};
+                border-color: {T['ACCENT']};
+            }}
+            QPushButton:focus {{ border-color: {T['ACCENT']}; }}
+            QPushButton:disabled {{
+                color: {T['TEXT_MUTED']}; border-color: {T['LINE']};
+            }}
         """
-        # Indices are per tab, as on the web: A.* is Monitor, B.* Power,
-        # C.* Battery, D.* System.
+
+    def _header(self, text, idx=None):
+        """v2 .section-head — the index, the title, a hairline under both.
+
+        Indices are per view, as on the web: A.* is Monitor, B.* Power,
+        C.* Battery, D.* System.
+        """
         idx = idx or ''
         row = QWidget()
         row.setStyleSheet('background: transparent;')
         h = QHBoxLayout(row)
-        h.setContentsMargins(0, 0, 0, 6); h.setSpacing(12)
+        h.setContentsMargins(0, 0, 0, 8); h.setSpacing(14)
         i = QLabel(idx)
-        i.setFont(mkfont(8, ls=1.8, family=FONT_HUD))
+        i.setFont(mkfont(7, ls=1.6))
         i.setStyleSheet(
             f'color: {T["ACCENT"]}; border: none; background: transparent;')
         h.addWidget(i)
         l = QLabel(text.upper())
-        l.setFont(mkfont(11, bold=True, ls=1.2))
+        l.setFont(mkfont(10, bold=True, ls=1.0))
         l.setStyleSheet(
             f'color: {T["TEXT"]}; border: none; background: transparent;')
         h.addWidget(l)
@@ -1691,23 +1371,29 @@ class LOQControl(QWidget):
         v.addWidget(row)
         rule = QFrame()
         rule.setFixedHeight(1)
-        rule.setStyleSheet(f'background: {T["LINE"]}; border: none;')
+        rule.setStyleSheet(f'background: {T["RULE"]}; border: none;')
         v.addWidget(rule)
         return wrap
 
     def _sub_header(self, text):
         l = QLabel(text.upper())
-        l.setFont(mkfont(10, bold=True, ls=1.0))
+        l.setFont(mkfont(8, bold=True, ls=2.5))
         l.setStyleSheet(
-            f'color: {T["TEXT"]}; border: none; background: transparent;')
+            f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
         return l
 
     def _info(self, text=''):
         l = QLabel(text)
-        l.setFont(QFont(FONT, 9))
+        l.setFont(QFont(FONT, 8))
+        l.setWordWrap(True)
         l.setStyleSheet(
             f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
         return l
+
+    def _rule(self):
+        sep = QFrame(); sep.setFixedHeight(1)
+        sep.setStyleSheet(f'background: {T["RULE"]}; border: none;')
+        return sep
 
     def _set_btn_active(self, b, active):
         # Re-applying a stylesheet forces Qt to re-parse and re-polish the
@@ -1717,128 +1403,36 @@ class LOQControl(QWidget):
             return
         b._active_state = active
         if active:
+            # v2 pressed segment: white text and edge on the 8% wash. Not a
+            # solid white face — that is the primary button, and a selected
+            # option is not a call to action.
             b.setStyleSheet(f"""
                 QPushButton {{
-                    background-color: {T['BTN_ACT']}; color: {T['BTN_ACT_T']};
-                    border: 1px solid {T['BTN_ACT']}; border-radius: 0px;
-                    padding: 7px 6px;
-                }}
-                QPushButton:hover {{
-                    background-color: {T['BTN_ACT_H']}; color: {T['BTN_ACT_T']};
+                    background-color: {T['ACCENT08_A']}; color: {T['ACCENT']};
+                    border: 1px solid {T['ACCENT']}; border-radius: 0px;
+                    padding: 8px 14px;
                 }}
             """)
         else:
-            b.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {T['BTN_DEF']}; color: {T['TEXT_DIM']};
-                    border: 1px solid {T['BORDER']}; border-radius: 0px;
-                    padding: 7px 6px;
-                }}
-                QPushButton:hover {{
-                    background-color: {T['BTN_HOVER']}; color: {T['ACCENT']};
-                    border-color: {T['ACCENT']};
-                }}
-            """)
+            b.setStyleSheet(self._ghost_css().replace(
+                f"color: {T['TEXT']};", f"color: {T['TEXT_DIM']};", 1))
 
-    def _switch(self, w=70):
-        b = QPushButton('OFF')
-        b.setFixedSize(w, 30)
-        b.setFont(mkfont(9, bold=True, ls=1.5))
-        b.setCursor(Qt.PointingHandCursor)
-        return b
+    def _switch(self, w=None):
+        return ToggleSwitch()
 
     def _style_switch(self, b, on):
         b.setText('ON' if on else 'OFF')
         # Cache the last applied state — refresh handlers call this every
-        # tick; re-applying the stylesheet stalls the UI thread.
+        # tick, and a repaint per tick per switch is wasted work.
         if getattr(b, '_switch_state', None) is on:
             return
         b._switch_state = on
-        if on:
-            b.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {T['TOG_ON']}; color: {T['BTN_ACT_T']};
-                    border: 1px solid {T['TOG_ON']}; border-radius: 0px;
-                }}
-                QPushButton:hover {{
-                    background-color: {T['TOG_ON_H']};
-                    color: {T['BTN_ACT_T']};
-                }}
-            """)
-        else:
-            b.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {T['TOG_OFF']}; color: {T['TEXT_MUTED']};
-                    border: 1px solid {T['BORDER']}; border-radius: 0px;
-                }}
-                QPushButton:hover {{
-                    background-color: {T['BTN_HOVER']}; color: {T['TEXT_DIM']};
-                }}
-            """)
-
-    def _wide_bar(self, name, mx):
-        row = QHBoxLayout(); row.setSpacing(12)
-        l = QLabel(name); l.setFont(QFont(FONT, 9))
-        l.setStyleSheet(
-            f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
-        l.setFixedWidth(150); row.addWidget(l)
-        bar = QProgressBar(); bar.setRange(0, mx); bar.setValue(0)
-        bar.setTextVisible(False); bar.setStyleSheet(BAR_STYLE)
-        bar.setFixedHeight(10); row.addWidget(bar)
-        v = QLabel('--'); v.setFont(QFont(FONT, 10, QFont.Bold))
-        v.setStyleSheet(
-            f'color: {T["TEXT"]}; border: none; background: transparent;')
-        v.setFixedWidth(60); v.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        row.addWidget(v)
-        return row, bar, v
-
-    def _slider_row(self, name, lo, hi, default, suffix=''):
-        row = QHBoxLayout(); row.setSpacing(10)
-        l = QLabel(name); l.setFont(QFont(FONT, 9))
-        l.setStyleSheet(
-            f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
-        l.setFixedWidth(150); row.addWidget(l)
-        s = NoScrollSlider(Qt.Horizontal)
-        s.setRange(lo, hi); s.setValue(default); s.setStyleSheet(SLIDER_STYLE)
-        row.addWidget(s)
-        v = QLabel(f'{default}{suffix}')
-        v.setFont(QFont(FONT, 10, QFont.Bold))
-        v.setStyleSheet(
-            f'color: {T["TEXT"]}; border: none; background: transparent;')
-        v.setFixedWidth(90); v.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        row.addWidget(v)
-        return row, s, v
-
-    def _slider_markers(self, markers, lw=150):
-        row = QHBoxLayout()
-        row.setContentsMargins(lw + 18, 0, 98, 0)
-        row.setSpacing(0)
-        prev = 0
-        for i, (frac, text) in enumerate(markers):
-            gap = frac - prev
-            if gap > 0:
-                row.addStretch(max(int(gap * 100), 1))
-            lbl = QLabel(text)
-            lbl.setFont(QFont(FONT, 7))
-            lbl.setStyleSheet(
-                f'color: {T["TEXT_MUTED"]}; border: none; '
-                f'background: transparent;')
-            if frac <= 0:
-                lbl.setAlignment(Qt.AlignLeft)
-            elif frac >= 1.0:
-                lbl.setAlignment(Qt.AlignRight)
-            else:
-                lbl.setAlignment(Qt.AlignCenter)
-            row.addWidget(lbl)
-            prev = frac
-        if markers and markers[-1][0] < 1.0:
-            row.addStretch(max(int((1.0 - markers[-1][0]) * 100), 1))
-        return row
+        b.update()
 
     def _toggle_row(self, name):
-        # web .row: uppercase 900-weight tracked label
+        # v2 .listrow: a caps name on the left, its control on the right
         row = QHBoxLayout(); row.setSpacing(12)
-        l = QLabel(name.upper()); l.setFont(mkfont(9, bold=True, ls=1.0))
+        l = QLabel(name.upper()); l.setFont(mkfont(8, bold=True, ls=1.5))
         l.setStyleSheet(
             f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
         row.addWidget(l); row.addStretch()
@@ -1846,12 +1440,13 @@ class LOQControl(QWidget):
         return row, b
 
     def _val_row(self, name):
+        # v2 .listrow-v: key left, a tabular value right-aligned
         row = QHBoxLayout(); row.setSpacing(12)
-        l = QLabel(name.upper()); l.setFont(mkfont(9, bold=True, ls=1.0))
+        l = QLabel(name.upper()); l.setFont(mkfont(8, bold=True, ls=1.5))
         l.setStyleSheet(
             f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
         l.setFixedWidth(150); row.addWidget(l); row.addStretch()
-        v = QLabel('--'); v.setFont(QFont(FONT, 9, QFont.Bold))
+        v = QLabel('--'); v.setFont(QFont(FONT, 9))
         v.setStyleSheet(
             f'color: {T["TEXT"]}; border: none; background: transparent;')
         row.addWidget(v)
@@ -1871,7 +1466,7 @@ class LOQControl(QWidget):
         page = QWidget()
         page.setStyleSheet('background: transparent;')
         g = QGridLayout(page)
-        g.setSpacing(12)
+        g.setSpacing(16)
         g.setContentsMargins(0, 0, 0, 0)
         g.setColumnStretch(0, 1)
         g.setColumnStretch(1, 1)
@@ -1902,7 +1497,8 @@ class LOQControl(QWidget):
         c.setStyleSheet(CARD_STYLE)
         c.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         v = QVBoxLayout(c)
-        v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
+        # v2 .panel padding is --s-4 (24px)
+        v.setContentsMargins(24, 20, 24, 24); v.setSpacing(12)
         return c, v
 
     def _build_sensors_card(self):
@@ -1930,43 +1526,43 @@ class LOQControl(QWidget):
         grid.setColumnStretch(0, 1); grid.setColumnStretch(1, 1)
 
         self._sensor_tiles['cpu_util'] = self._make_metric_tile(
-            'CPU UTIL', '#00ffff', primary='--%', secondary='peak --',
+            'CPU UTIL', primary='--%', secondary='peak --',
             fixed_max=100, fmt=lambda v: f'{int(v)}%')
         self._sensor_tiles['uptime'] = self._make_metric_tile(
-            'UPTIME', '#cc99ff', primary='--', secondary='since boot')
+            'UPTIME', primary='--', secondary='since boot')
         # Uptime is monotonic — sparkline would be a flat slope, hide it
         self._sensor_tiles['uptime']['spark'].setVisible(False)
         self._sensor_tiles['cpu_clk'] = self._make_metric_tile(
-            'CPU CLOCK', '#88ccff', primary='-- MHz', secondary='',
+            'CPU CLOCK', primary='-- MHz', secondary='',
             fmt=lambda v: f'{int(v)} MHz')
         self._sensor_tiles['cpu_tmp'] = self._make_metric_tile(
-            'CPU TEMP', '#ff0000', primary='--°C', secondary='peak --',
+            'CPU TEMP', primary='--°C', secondary='peak --',
             fixed_max=105, fmt=lambda v: f'{int(v)}°C')
         self._sensor_tiles['cpu_fan'] = self._make_metric_tile(
-            'CPU FAN', '#44bbaa', primary='-- RPM', secondary='',
+            'CPU FAN', primary='-- RPM', secondary='',
             fmt=lambda v: f'{int(v)} RPM')
         self._sensor_tiles['gpu_util'] = self._make_metric_tile(
-            'GPU UTIL', '#88aa44', primary='--%', secondary='peak --',
+            'GPU UTIL', primary='--%', secondary='peak --',
             fixed_max=100, fmt=lambda v: f'{int(v)}%')
         self._sensor_tiles['gpu_mem'] = self._make_metric_tile(
-            'GPU MEM CLK', '#cc99ff', primary='-- MHz', secondary='',
+            'GPU MEM CLK', primary='-- MHz', secondary='',
             fmt=lambda v: f'{int(v)} MHz')
         self._sensor_tiles['gpu_clk'] = self._make_metric_tile(
-            'GPU CLOCK', '#dd9944', primary='-- MHz', secondary='',
+            'GPU CLOCK', primary='-- MHz', secondary='',
             fmt=lambda v: f'{int(v)} MHz')
         self._sensor_tiles['gpu_vram'] = self._make_metric_tile(
-            'VRAM USAGE', '#cc99ff', show_bar=True, bar_max=100,
+            'VRAM USAGE', show_bar=True, bar_max=100,
             primary='-- / -- GB', secondary='--',
             fmt=lambda v: f'{v:.1f} GB')
         self._sensor_tiles['loadavg'] = self._make_metric_tile(
-            'LOAD AVG', '#88ccff',
+            'LOAD AVG',
             primary='-- · -- · --', secondary='1m · 5m · 15m',
             fmt=lambda v: f'{v:.2f}')
         self._sensor_tiles['gpu_tmp'] = self._make_metric_tile(
-            'GPU TEMP', '#ff0000', primary='--°C', secondary='peak --',
+            'GPU TEMP', primary='--°C', secondary='peak --',
             fixed_max=105, fmt=lambda v: f'{int(v)}°C')
         self._sensor_tiles['gpu_fan'] = self._make_metric_tile(
-            'GPU FAN', '#44bbaa', primary='-- RPM', secondary='',
+            'GPU FAN', primary='-- RPM', secondary='',
             fmt=lambda v: f'{int(v)} RPM')
 
         # Row 0: UTIL    / UTIL
@@ -1990,10 +1586,10 @@ class LOQControl(QWidget):
 
         # Per-core bar chart
         cl = QLabel('PER-CORE UTILIZATION')
-        cl.setFont(mkfont(8, ls=1.5, family=FONT_HUD))
+        cl.setFont(mkfont(7, bold=True, ls=2.5))
         cl.setStyleSheet(
             f'color: {T["TEXT_MUTED"]}; border: none; background: transparent; '
-            f'letter-spacing: 1.5px; margin-top: 4px;')
+            f'margin-top: 6px;')
         vbox.addWidget(cl)
         self.core_grid = CpuCoreGrid(self.n_cores)
         vbox.addWidget(self.core_grid)
@@ -2009,15 +1605,23 @@ class LOQControl(QWidget):
     def _build_battery_card(self):
         card, vbox = self._card()
         hdr = QHBoxLayout()
-        hdr.addWidget(self._header('Battery', 'C.1'))
-        hdr.addStretch()
+        hdr.addWidget(self._header('Battery', 'C.1'), 1)
+        # v2 .badge: a square state mark and the word, on a bordered chip
+        badge = QFrame()
+        badge.setObjectName('badge')
+        badge.setStyleSheet(
+            f'QFrame#badge {{ background: {T["PANEL_A"]}; '
+            f'border: 1px solid {T["BORDER"]}; }}')
+        bl = QHBoxLayout(badge)
+        bl.setContentsMargins(12, 4, 12, 4); bl.setSpacing(8)
+        self.batt_status_mark = StateMark(6)
+        bl.addWidget(self.batt_status_mark, 0, Qt.AlignVCenter)
         self.batt_status_lbl = QLabel('--')
-        self.batt_status_lbl.setFont(QFont(FONT, 8, QFont.Bold))
+        self.batt_status_lbl.setFont(mkfont(7, bold=True, ls=1.5))
         self.batt_status_lbl.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; border: none; '
-            f'background: transparent; letter-spacing: 1.5px; '
-            f'padding: 2px 8px; border-radius: 0px;')
-        hdr.addWidget(self.batt_status_lbl)
+            f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
+        bl.addWidget(self.batt_status_lbl)
+        hdr.addWidget(badge, 0, Qt.AlignTop)
         vbox.addLayout(hdr)
 
         # Battery model / design capacity subheader
@@ -2045,25 +1649,25 @@ class LOQControl(QWidget):
         grid.setColumnStretch(0, 1); grid.setColumnStretch(1, 1)
         self._batt_tiles = {}
         self._batt_tiles['charge'] = self._make_metric_tile(
-            'CHARGE', '#88aa44', show_bar=True, bar_max=100,
+            'CHARGE', show_bar=True, bar_max=100,
             primary='--%', secondary='--',
             fixed_max=100, fmt=lambda v: f'{int(v)}%')
         # Battery's own power_now reading — what the battery is sourcing
         # or sinking. Will be tiny on AC (just trickle maintenance),
         # meaningful when discharging.
         self._batt_tiles['batt_draw'] = self._make_metric_tile(
-            'BATTERY DRAW', '#ffd700',
+            'BATTERY DRAW',
             primary='-- W', secondary='peak --',
             fmt=lambda v: f'{v:.2f} W')
         # CPU package (RAPL) + GPU (nvidia-smi power.draw) — the bulk
         # of what's actually being consumed by the system, regardless
         # of whether AC is plugged in.
         self._batt_tiles['system_power'] = self._make_metric_tile(
-            'SYSTEM POWER', '#ffaacc',
+            'SYSTEM POWER',
             primary='-- W', secondary='CPU -- · GPU --',
             fmt=lambda v: f'{v:.1f} W')
         self._batt_tiles['health'] = self._make_metric_tile(
-            'HEALTH', '#44bbaa', show_bar=True, bar_max=100,
+            'HEALTH', show_bar=True, bar_max=100,
             primary='--%', secondary='--',
             fixed_max=100, fmt=lambda v: f'{int(v)}%')
         # Seed health sparkline with historical readings so it has a curve.
@@ -2104,9 +1708,7 @@ class LOQControl(QWidget):
                 f'// tracking since {hist["since"]} · {hist["n"]} entries · '
                 f'started at {hist["first_h"]}% health')
 
-        sep = QFrame(); sep.setFixedHeight(1)
-        sep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-        vbox.addWidget(sep)
+        vbox.addWidget(self._rule())
 
         cr = QHBoxLayout(); cr.setSpacing(12)
         ct = QVBoxLayout(); ct.setSpacing(2)
@@ -2144,9 +1746,7 @@ class LOQControl(QWidget):
         vbox.addLayout(g)
 
         if self.rapl:
-            sep = QFrame(); sep.setFixedHeight(1)
-            sep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-            vbox.addWidget(sep)
+            vbox.addWidget(self._rule())
             tdp_max = self.rapl[1]
             tdp_default = self.rapl[0]
             # Reasonable mid-range tick
@@ -2195,17 +1795,40 @@ class LOQControl(QWidget):
     def _build_overclock_card(self):
         card, vbox = self._card()
         hdr = QHBoxLayout()
-        hdr.addWidget(self._header('GPU Overclock', 'B.3'))
-        hdr.addStretch()
-        note = QLabel('// resets on reboot')
-        note.setFont(mkfont(8, ls=1.0, family=FONT_HUD))
-        note.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; border: none; '
-            f'background: transparent; letter-spacing: 1px;')
-        hdr.addWidget(note)
+        hdr.addWidget(self._header('GPU Overclock', 'B.3'), 1)
+        self.oc_note = QLabel()
+        self.oc_note.setFont(mkfont(7, ls=1.4))
+        self.oc_note.setStyleSheet(
+            f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
+        hdr.addWidget(self.oc_note, 0, Qt.AlignTop)
         vbox.addLayout(hdr)
+        self._paint_oc_note()
         self.oc_status = self._info()
         vbox.addWidget(self.oc_status)
+
+        # What is actually in effect, read back from the driver. The sliders
+        # say what was ASKED for; on this GPU the two often differ (Dynamic
+        # Boost sets the enforced power limit live, and P2 caps memory), and
+        # a control panel that only shows the request is guessing.
+        live = QFrame(); live.setObjectName('ocLive')
+        live.setStyleSheet(
+            f'QFrame#ocLive {{ background: transparent; '
+            f'border: 1px solid {T["LINE"]}; }}')
+        ll = QVBoxLayout(live)
+        ll.setContentsMargins(14, 10, 14, 10); ll.setSpacing(6)
+        cap = QLabel('IN EFFECT')
+        cap.setFont(mkfont(7, bold=True, ls=2.5))
+        cap.setStyleSheet(
+            f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
+        ll.addWidget(cap)
+        self.oc_live = {}
+        for key, name in (('tgp', 'Power limit'), ('core', 'Core clock'),
+                          ('mem', 'Memory clock')):
+            r, v = self._val_row(name)
+            v.setTextFormat(Qt.RichText)
+            self.oc_live[key] = v
+            ll.addLayout(r)
+        vbox.addWidget(live)
 
         # \u2500\u2500 Power Limit \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
         pl_panel, self.pl_slider, self.pl_val, self.pl_auto_btn = (
@@ -2234,7 +1857,9 @@ class LOQControl(QWidget):
             ticks=[(0, 'Auto'),
                    (1000, '1000'), (1500, '1500'),
                    (2000, '2000'), (2500, '2500'), (3090, '3090')],
-            hint='5 MHz steps \u00b7 lock 2000\u20132500 to stop idle downclocks',
+            hint='Locks the FLOOR, not an overclock \u00b7 the GPU still '
+                 'boosts only as far as heat allows \u00b7 a floor above what '
+                 'it reaches just stops it idling down',
             auto_value=0, on_auto=self._apply_gpu_clock)
         self.gc_slider.valueChanged.connect(self._on_gc_change)
         self.gc_slider.sliderReleased.connect(self._apply_gpu_clock)
@@ -2247,7 +1872,8 @@ class LOQControl(QWidget):
             snap=1, tick_interval=1, major_tick_every=1,
             ticks=[(0, 'Auto'),
                    (1, '9 GHz'), (2, '11 GHz'), (3, '12 GHz')],
-            hint='Discrete steps \u00b7 11\u201312 GHz for max bandwidth',
+            hint='Locks memory, not an overclock \u00b7 12 GHz is stock max '
+                 '\u00b7 the driver still caps it at 11 GHz in P2 (compute work)',
             auto_value=0, on_auto=self._apply_mem_clock)
         self.mc_slider.valueChanged.connect(self._on_mc_change)
         self.mc_slider.sliderReleased.connect(self._apply_mem_clock)
@@ -2260,16 +1886,15 @@ class LOQControl(QWidget):
         actions.addWidget(reset)
         vbox.addLayout(actions)
 
-        sep = QFrame(); sep.setFixedHeight(1)
-        sep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-        vbox.addWidget(sep)
+        vbox.addWidget(self._rule())
 
         ar, self.auto_oc_sw = self._toggle_row('Auto-apply on startup')
         self.auto_oc_sw.clicked.connect(self._toggle_auto_oc)
         self._style_switch(self.auto_oc_sw, self.cfg.get('auto_apply_oc', False))
         vbox.addLayout(ar)
         vbox.addWidget(self._info(
-            'Saves current overclock and applies it when the app starts'))
+            'Saves the current overclock and applies it when the app starts. '
+            'Off: nothing is applied at startup.'))
         return card
 
     def _oc_panel(self, title, lo, hi, default, value_fmt,
@@ -2284,47 +1909,48 @@ class LOQControl(QWidget):
         sets the slider to auto_value and (optionally) calls on_auto().
         """
         panel = QFrame()
+        panel.setObjectName('ocPanel')
         panel.setStyleSheet(
-            f'QFrame {{ background: {T["BG"]}; '
-            f'border: 1px solid {T["BORDER"]}; border-radius: 0px; }}')
+            f'QFrame#ocPanel {{ background: transparent; '
+            f'border: 1px solid {T["LINE"]}; border-radius: 0px; }} '
+            f'QFrame#ocPanel:hover {{ border-color: {T["LINE_HOVER"]}; }}')
         lay = QVBoxLayout(panel)
-        lay.setContentsMargins(14, 12, 14, 12); lay.setSpacing(8)
+        lay.setContentsMargins(16, 12, 16, 12); lay.setSpacing(8)
 
-        hdr = QHBoxLayout(); hdr.setSpacing(8)
+        hdr = QHBoxLayout(); hdr.setSpacing(10)
         name = QLabel(title)
-        name.setFont(QFont(FONT, 8, QFont.Bold))
+        name.setFont(mkfont(7, bold=True, ls=2.5))
         name.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; border: none; '
-            f'background: transparent; letter-spacing: 1.5px;')
+            f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
         hdr.addWidget(name)
         hdr.addStretch()
         auto_btn = None
         if auto_value is not None:
             auto_btn = QPushButton('AUTO')
-            auto_btn.setFont(QFont(FONT, 7, QFont.Bold))
+            auto_btn.setFont(mkfont(7, bold=True, ls=1.5))
             auto_btn.setCursor(Qt.PointingHandCursor)
-            auto_btn.setFixedHeight(20)
+            auto_btn.setFixedHeight(24)
             # Pre-baked stylesheets for the two states. Swapped directly
             # via setStyleSheet — Qt re-applies stylesheets reliably this
             # way; the dynamic-property approach (setProperty + polish)
             # is finicky across themes / Qt versions.
+            # v2 small ghost button; pressed = white edge on the 8% wash
             auto_btn._style_off = (
                 f'QPushButton {{ background: transparent; '
                 f'color: {T["TEXT_MUTED"]}; '
                 f'border: 1px solid {T["BORDER"]}; border-radius: 0px; '
-                f'padding: 0 8px; letter-spacing: 1.5px; }} '
-                f'QPushButton:hover {{ color: {T["TEXT"]}; '
-                f'border-color: {T["TEXT_DIM"]}; }}')
+                f'padding: 0 10px; }} '
+                f'QPushButton:hover {{ color: {T["ACCENT"]}; '
+                f'border-color: {T["ACCENT"]}; }}')
             auto_btn._style_on = (
-                f'QPushButton {{ background: {T["BTN_ACT"]}; '
-                f'color: {T["BTN_ACT_T"]}; '
-                f'border: 1px solid {T["BTN_ACT"]}; border-radius: 0px; '
-                f'padding: 0 8px; letter-spacing: 1.5px; }} '
-                f'QPushButton:hover {{ background: {T["BTN_ACT_H"]}; }}')
+                f'QPushButton {{ background: {T["ACCENT08_A"]}; '
+                f'color: {T["ACCENT"]}; '
+                f'border: 1px solid {T["ACCENT"]}; border-radius: 0px; '
+                f'padding: 0 10px; }}')
             auto_btn.setStyleSheet(auto_btn._style_off)
             hdr.addWidget(auto_btn)
         val = QLabel(value_fmt(default))
-        val.setFont(QFont(FONT, 14, QFont.Bold))
+        val.setFont(figure_font(15))
         val.setStyleSheet(
             f'color: {T["TEXT"]}; border: none; background: transparent;')
         val.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -2351,7 +1977,7 @@ class LOQControl(QWidget):
 
         if hint:
             h = QLabel(hint)
-            h.setFont(QFont(FONT, 8))
+            h.setFont(QFont(FONT, 7))
             h.setStyleSheet(
                 f'color: {T["TEXT_MUTED"]}; border: none; '
                 f'background: transparent;')
@@ -2385,26 +2011,6 @@ class LOQControl(QWidget):
 
         return panel, s, val, auto_btn
 
-    def _build_proc_manager_card(self):
-        card, vbox = self._card()
-        hdr = QHBoxLayout()
-        hdr.addWidget(self._header('Process Manager', 'D.3'))
-        hdr.addStretch()
-        btn = self._btn('Open', fs=9)
-        btn.setFixedSize(80, 30)
-        btn.clicked.connect(self._open_proc_manager)
-        hdr.addWidget(btn)
-        vbox.addLayout(hdr)
-        vbox.addWidget(self._info(
-            'System process manager with sorting, search, and process control'))
-        return card
-
-    def _open_proc_manager(self):
-        if self._proc_manager is None or not self._proc_manager.isVisible():
-            self._proc_manager = ProcessManagerWindow(self)
-        self._proc_manager.show()
-        self._proc_manager.activateWindow()
-
     def _build_kbd_card(self):
         card, vbox = self._card()
         vbox.addWidget(self._header('Keyboard Backlight', 'D.1'))
@@ -2432,23 +2038,6 @@ class LOQControl(QWidget):
             sw.clicked.connect(getattr(self, handler))
             setattr(self, attr, sw)
             vbox.addLayout(r)
-
-        sep = QFrame(); sep.setFixedHeight(1)
-        sep.setStyleSheet(f'background: {T["BORDER"]}; border: none;')
-        vbox.addWidget(sep)
-
-        tr = QHBoxLayout(); tr.setSpacing(8)
-        tl = QLabel('Theme')
-        tl.setFont(QFont(FONT, 9))
-        tl.setStyleSheet(
-            f'color: {T["TEXT_DIM"]}; border: none; background: transparent;')
-        tr.addWidget(tl); tr.addStretch()
-        self.theme_btn = self._btn(
-            'Light' if self.cfg.get('theme') == 'dark' else 'Dark', fs=9)
-        self.theme_btn.setFixedSize(70, 30)
-        self.theme_btn.clicked.connect(self.toggle_theme)
-        tr.addWidget(self.theme_btn)
-        vbox.addLayout(tr)
         vbox.addStretch()
         return card
 
@@ -2476,7 +2065,7 @@ class LOQControl(QWidget):
         vbox.addLayout(self._device_subheader('MEMORY', ram_total_str))
 
         self._activity_tiles['ram'] = self._make_metric_tile(
-            'RAM', '#88ccff', show_bar=True, bar_max=100,
+            'RAM', show_bar=True, bar_max=100,
             primary='-- / -- GB', secondary='--', fixed_max=100,
             fmt=lambda v: f'{int(v)}%')
         self._activity_order.append('ram')
@@ -2539,23 +2128,17 @@ class LOQControl(QWidget):
             return self._drive_tiles[dev]
         size_str = fmt_bytes(size)
         label = f'/dev/{dev}'.upper()
-        primary = '#88ccff'  # read
-        secondary_line = QColor(primary).lighter(140).name()  # write
         tile = self._make_metric_tile(
-            label, primary,
+            label,
             primary='R -- · W --',
             secondary=(model[:24] + '…') if len(model) > 25 else (model or size_str),
             fmt=lambda v: fmt_rate(int(v)),
-            color2=secondary_line, label1='R ', label2='W ')
+            color2=True, label1='R ', label2='W ')
         # Capacity bar shows used %; rates feed sparkline
         tile['cap_bar'] = QProgressBar()
         tile['cap_bar'].setRange(0, 100); tile['cap_bar'].setTextVisible(False)
         tile['cap_bar'].setFixedHeight(4)
-        tile['cap_bar'].setStyleSheet(
-            f'QProgressBar {{ background: {T["BORDER"]}; border: none; '
-            f'border-radius: 0px; }} '
-            f'QProgressBar::chunk {{ background: #88ccff; '
-            f'border-radius: 0px; }}')
+        tile['cap_bar'].setStyleSheet(bar_style())
         tile['cap_label'] = QLabel('-- / -- · --°C')
         tile['cap_label'].setFont(QFont(FONT, 8))
         tile['cap_label'].setStyleSheet(
@@ -2575,15 +2158,12 @@ class LOQControl(QWidget):
             # update info line if changed
             tile['info'].setText(self._nic_info_text(kind, ssid, ip))
             return tile
-        color = {'wifi': '#88aa44', 'eth': '#88ccff',
-                 'vpn': '#cc99ff'}.get(kind, '#8a8478')
-        color_up = QColor(color).lighter(140).name()
         label = iface.upper()
         tile = self._make_metric_tile(
-            label, color, primary='↓ -- · ↑ --',
+            label, primary='↓ -- · ↑ --',
             secondary=kind.upper(),
             fmt=lambda v: fmt_rate(int(v)),
-            color2=color_up, label1='↓ ', label2='↑ ')
+            color2=True, label1='↓ ', label2='↑ ')
         info = QLabel(self._nic_info_text(kind, ssid, ip))
         info.setFont(QFont(FONT, 8))
         info.setStyleSheet(
@@ -2622,10 +2202,9 @@ class LOQControl(QWidget):
     def _device_subheader(self, name, detail):
         row = QHBoxLayout(); row.setSpacing(8)
         nm = QLabel(name)
-        nm.setFont(QFont(FONT, 9, QFont.Bold))
+        nm.setFont(mkfont(8, bold=True, ls=2.5))
         nm.setStyleSheet(
-            f'color: {T["TEXT"]}; border: none; background: transparent; '
-            f'letter-spacing: 2px;')
+            f'color: {T["TEXT"]}; border: none; background: transparent;')
         row.addWidget(nm)
         dt = QLabel(detail)
         dt.setFont(QFont(FONT, 8))
@@ -2642,44 +2221,41 @@ class LOQControl(QWidget):
         if lbl is not None:
             lbl.setText(text)
 
-    def _make_metric_tile(self, label, color, show_bar=False, bar_max=100,
+    def _make_metric_tile(self, label, color=None, show_bar=False, bar_max=100,
                           primary='--', secondary='', fixed_max=None,
                           fmt=None, color2=None, label1='', label2=''):
-        # One accent, not a hue per metric. Every tile used to pass its own
-        # colour — #cc99ff, #88ccff, #dd9944, #44bbaa — so the desktop read
-        # as a rainbow dashboard while the web build is monochrome accent
-        # with warn/err reserved for a crossed threshold. `color` is still
-        # accepted so callers need not all change at once, but a tile that
-        # asks for a decorative hue gets the accent.
-        if color not in (T['ACCENT'], T['WARN'], T['ERR']):
-            color = T['ACCENT']
+        # The Colour Is State Rule: a tile is white and grey. The per-metric
+        # hues callers used to pass (#cc99ff, #88ccff, …) are gone; a tile
+        # only turns warn/err when its reading crosses a threshold, and the
+        # words change with it.
+        color = T['CHART_1']
+        color2 = T['CHART_4'] if color2 is not None else None
 
-        frame = CornerFrame()
+        # A plain v2 panel face. The v1 corner brackets are dropped: v2's
+        # rule is that a tile is not decorated — the reading is the tile.
+        frame = QFrame()
         frame.setObjectName('tile')
         frame.setStyleSheet(
-            f'QFrame#tile {{ background: {T["TINT2_A"]}; '
-            f'border: 1px solid {T["LINE_2"]}; border-radius: 0px; }} '
-            f'QFrame#tile:hover {{ background: {T["ACCENT03_A"]}; '
-            f'border-color: {T["LINE_HOVER"]}; }}')
+            f'QFrame#tile {{ background: {T["PANEL_A"]}; '
+            f'border: 1px solid {T["LINE"]}; border-radius: 0px; }} '
+            f'QFrame#tile:hover {{ border-color: {T["LINE_HOVER"]}; }}')
         lay = QVBoxLayout(frame)
-        # Room for the brackets to sit clear of the text, as they do on the web.
-        lay.setContentsMargins(16, 14, 16, 14); lay.setSpacing(4)
+        lay.setContentsMargins(16, 14, 16, 12); lay.setSpacing(4)
+        # v2 .label: 900-weight caps, wide tracking, dim
         lbl = QLabel(label.upper())
-        lbl.setFont(mkfont(8, ls=1.5, family=FONT_HUD))
+        lbl.setFont(mkfont(7, bold=True, ls=2.5))
         lbl.setStyleSheet(
-            f'color: {T["TEXT_MUTED"]}; border: none; background: transparent; '
-            f'letter-spacing: 1.5px;')
+            f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
         lay.addWidget(lbl)
+        # v2 figure: light weight, white
         pri = QLabel(primary)
-        pri.setFont(QFont(FONT, 15, QFont.Bold))
+        pri.setFont(figure_font(17))
         pri.setStyleSheet(
             f'color: {T["TEXT"]}; border: none; background: transparent;')
         lay.addWidget(pri)
-        # The sub-line goes UNDER the value, where web puts .meta — it used
-        # to sit top-right, opposite the label, which is a slot the design
-        # system does not have.
+        # v2 .meta under the value
         sec = MetaLabel(secondary)
-        sec.setFont(mkfont(8, ls=1.0, family=FONT_HUD))
+        sec.setFont(mkfont(7, ls=1.4))
         sec.setStyleSheet(
             f'color: {T["TEXT_MUTED"]}; border: none; background: transparent;')
         lay.addWidget(sec)
@@ -2689,11 +2265,7 @@ class LOQControl(QWidget):
             bar.setRange(0, bar_max)
             bar.setTextVisible(False)
             bar.setFixedHeight(4)
-            bar.setStyleSheet(
-                f'QProgressBar {{ background: {T["BORDER"]}; border: none; '
-                f'border-radius: 0px; }} '
-                f'QProgressBar::chunk {{ background: {color}; '
-                f'border-radius: 0px; }}')
+            bar.setStyleSheet(bar_style())
             lay.addWidget(bar)
         spark = Sparkline(color=color, height=46, fixed_max=fixed_max,
                           fmt=fmt, color2=color2,
@@ -2902,32 +2474,45 @@ class LOQControl(QWidget):
         self._update_temp_tile('gpu_tmp', gpu_temp,
                                ', '.join(gpu_throttling))
 
+        # The top bar's STATE segment. It said NOMINAL forever; now it says
+        # the worst thing that is true, in words as well as colour.
+        cw, ch = self._HEAT['cpu_tmp']
+        gw, gh = self._HEAT['gpu_tmp']
+        if cpu_temp >= ch or gpu_temp >= gh:
+            hot = 'CPU' if cpu_temp >= ch else 'GPU'
+            self.hud.set_state(
+                f'{hot} {cpu_temp if hot == "CPU" else gpu_temp}\u00b0C', 'err')
+        elif cpu_throttling or gpu_throttling:
+            self.hud.set_state(
+                'CPU THROTTLING' if cpu_throttling else 'GPU THROTTLING', 'warn')
+        elif cpu_temp >= cw or gpu_temp >= gw:
+            self.hud.set_state('RUNNING WARM', 'warn')
+        else:
+            self.hud.set_state('NOMINAL', 'ok')
+
         self.refresh_activity()
 
     def _update_temp_tile(self, key, temp, throttle_text):
         tile = self._sensor_tiles.get(key)
         if not tile:
             return
-        # Threshold-based color: < 75 normal, 75-85 warning, > 85 danger
-        if temp >= 85:
-            label_color = '#ff0000'
-        elif temp >= 75:
-            label_color = '#ffd700'
-        else:
-            label_color = T['TEXT_MUTED']
+        # The label takes the same state as the value (_HEAT thresholds);
+        # below warn it is the ordinary dim label.
+        warn, hot = self._HEAT.get(key, (85, 95))
+        label_color = (T['ERR'] if temp >= hot
+                       else T['WARN'] if temp >= warn else T['TEXT_MUTED'])
         # Cache the last applied color/secondary-style so we only re-set
         # the stylesheet when it actually changes — restyling forces Qt
         # to re-parse and re-polish, which stalls scroll on each tick.
         if tile.get('_last_label_color') != label_color:
             tile['label'].setStyleSheet(
-                f'color: {label_color}; border: none; background: transparent; '
-                f'letter-spacing: 1.5px;')
+                f'color: {label_color}; border: none; background: transparent;')
             tile['_last_label_color'] = label_color
         if throttle_text:
             tile['secondary'].setText(f'THROTTLED · {throttle_text}')
             if tile.get('_last_sec_state') != 'throttle':
                 tile['secondary'].setStyleSheet(
-                    'color: #ff0000; border: none; background: transparent;')
+                    f'color: {T["WARN"]}; border: none; background: transparent;')
                 tile['_last_sec_state'] = 'throttle'
         else:
             peak = int(tile['peak']) if tile['peak'] else 0
@@ -2986,7 +2571,7 @@ class LOQControl(QWidget):
         if swap_total > 0:
             if 'swap' not in self._activity_tiles:
                 self._activity_tiles['swap'] = self._make_metric_tile(
-                    'SWAP', '#cc99ff', show_bar=True, bar_max=100,
+                    'SWAP', show_bar=True, bar_max=100,
                     primary='-- / -- GB', secondary='--',
                     fixed_max=100, fmt=lambda v: f'{int(v)}%')
                 self._activity_order.append('swap')
@@ -3139,23 +2724,71 @@ class LOQControl(QWidget):
         self.mc_slider.setEnabled(True)
         self.gpu_power_default = int(info['default'])
         self.pl_slider.setRange(round(info['min']), round(info['max']))
-        ci = round(cur)
+        # The slider is what was ASKED for. It used to be overwritten here
+        # with nvidia-smi's "Current Power Limit" — which on this laptop is
+        # the limit Dynamic Boost enforces from moment to moment (75-86 W
+        # with 100 W requested) — and the next save then wrote that drifted
+        # number back to the config as if it were the setting.
         if not self._pl_user_set:
+            want = ((self.cfg.get('auto_apply_oc') and self.cfg.get('oc_power_limit'))
+                    or self.gpu_power_default)
+            want = max(self.pl_slider.minimum(),
+                       min(self.pl_slider.maximum(), int(want)))
             self.pl_slider.blockSignals(True)
-            self.pl_slider.setValue(ci)
+            self.pl_slider.setValue(want)
             self.pl_slider.blockSignals(False)
-            self.pl_val.setText(f'{ci} W')
-        self._pl_user_set = False
+            self.pl_val.setText(f'{want} W')
         # Keep the AUTO chip's reset target in sync with the live default.
-        # Compare against the slider's actual current value — NOT the
-        # nvidia-smi readback, which can lag right after we apply a new
-        # power limit and would otherwise spuriously light up the chip.
         if getattr(self, 'pl_auto_btn', None) is not None:
             self.pl_auto_btn._auto_value = round(info['default'])
             self.pl_auto_btn._update_active(self.pl_slider.value())
         self.oc_status.setText(
-            f'// {ci}W of {int(info["max"])}W max '
-            f'· default {int(info["default"])}W')
+            f'// {int(info["default"])} W base · {int(info["max"])} W vBIOS max')
+        self.refresh_oc_live()
+
+    def refresh_oc_live(self):
+        """Fill IN EFFECT from the driver: enforced limit, clocks, P-state."""
+        if not getattr(self, 'oc_live', None):
+            return
+        vals = nvidia_query(['enforced.power.limit', 'power.draw',
+                             'clocks.current.graphics', 'clocks.current.memory',
+                             'pstate'])
+        try:
+            enf, draw = float(vals[0]), float(vals[1])
+            gclk, mclk = int(float(vals[2])), int(float(vals[3]))
+        except (ValueError, IndexError):
+            for v in self.oc_live.values():
+                v.setText('—')
+            return
+        pstate = vals[4] or '?'
+        dim = T['TEXT_MUTED']
+
+        def two(main, note=''):
+            note = f'&nbsp;&nbsp;<span style="color:{dim}">{note}</span>' if note else ''
+            return f'<span style="color:{T["TEXT"]}">{main}</span>{note}'
+
+        want = self.pl_slider.value()
+        self.oc_live['tgp'].setText(two(
+            f'{enf:.0f} W', f'drawing {draw:.0f} W'
+            + (f' · {want} W requested, Dynamic Boost sets the rest'
+               if enf < want - 2 else '')))
+        floor = self.gc_slider.value()
+        self.oc_live['core'].setText(two(
+            f'{gclk} MHz',
+            f'floor {floor} MHz not reached (heat/voltage)'
+            if floor >= GPU_CLOCK_MIN and gclk < floor - 15 else
+            f'floor {floor} MHz' if floor >= GPU_CLOCK_MIN else 'auto'))
+        lock = MEM_LEVELS[self.mc_slider.value()]
+        self.oc_live['mem'].setText(two(
+            f'{mclk} MHz',
+            f'{pstate} · lock {lock} MHz capped by P2 (compute)'
+            if lock and mclk < lock - 50 and pstate == 'P2' else
+            f'{pstate} · lock {lock} MHz' if lock else f'{pstate} · auto'))
+
+    def _paint_oc_note(self):
+        self.oc_note.setText(
+            '// RE-APPLIED AT STARTUP' if self.cfg.get('auto_apply_oc')
+            else '// RESETS ON REBOOT')
 
     def refresh_kbd(self):
         b = int(read_sys(
@@ -3212,11 +2845,8 @@ class LOQControl(QWidget):
                 t['secondary'].setText('—')
             if charge_t['bar']: charge_t['bar'].setValue(0)
             if health_t['bar']: health_t['bar'].setValue(0)
-            self.batt_status_lbl.setText('—')
-            self.batt_status_lbl.setStyleSheet(
-                f'color: {T["TEXT_MUTED"]}; border: none; '
-                f'background: transparent; letter-spacing: 1.5px; '
-                f'padding: 2px 8px; border-radius: 0px;')
+            self.batt_status_lbl.setText('NO BATTERY')
+            self.batt_status_mark.set_state(None)
             self._style_switch(self.cons_btn, False)
             if do_sample:
                 self._battery_spark_last = now_mono
@@ -3226,17 +2856,16 @@ class LOQControl(QWidget):
         status = read_sys(f'{bp}/status') or ''
         names = {'Charging': 'CHARGING', 'Discharging': 'ON BATTERY',
                  'Full': 'FULL', 'Not charging': 'IDLE'}
-        status_color = {
-            'Charging': '#88aa44', 'Discharging': '#ffd700',
-            'Full': '#44bbaa', 'Not charging': '#cc99ff',
-        }.get(status, T['TEXT_MUTED'])
         self.batt_status_lbl.setText(names.get(status, status.upper() or '—'))
-        if getattr(self, '_last_status_color', None) != status_color:
-            self.batt_status_lbl.setStyleSheet(
-                f'color: {status_color}; border: 1px solid {status_color}; '
-                f'background: transparent; letter-spacing: 1.5px; '
-                f'padding: 2px 8px; border-radius: 0px;')
-            self._last_status_color = status_color
+        try:
+            low = int(read_sys(f'{bp}/capacity') or '100') <= 15
+        except ValueError:
+            low = False
+        # ok while it is being fed; err only when it is draining AND low;
+        # otherwise the mark is off. Running on battery is not a fault.
+        self.batt_status_mark.set_state(
+            'ok' if status in ('Charging', 'Full')
+            else 'err' if status == 'Discharging' and low else None)
 
         # ── Charge ──────────────────────────────────────────────────
         try:
@@ -3392,6 +3021,11 @@ class LOQControl(QWidget):
         set_gpu_tgp(self.gpu_power_default)
         run_cmd('nvidia-smi -rgc')
         run_cmd('nvidia-smi -rmc')
+        self.pl_slider.blockSignals(True)
+        self.pl_slider.setValue(self.gpu_power_default)
+        self.pl_slider.blockSignals(False)
+        self.pl_val.setText(f'{self.gpu_power_default} W')
+        self._pl_user_set = True
         for s, v, txt in [(self.mc_slider, self.mc_val, 'Auto'),
                           (self.gc_slider, self.gc_val, 'Auto')]:
             s.blockSignals(True); s.setValue(0); s.blockSignals(False)
@@ -3414,8 +3048,13 @@ class LOQControl(QWidget):
             self.cfg['oc_mem_clock_idx'] = self.mc_slider.value()
         save_config(self.cfg)
         self._style_switch(self.auto_oc_sw, on)
+        self._paint_oc_note()
 
     def _auto_apply_oc(self):
+        # This ran on every start whether or not "Auto-apply on startup" was
+        # on, so the switch did nothing.
+        if not self.cfg.get('auto_apply_oc', False):
+            return
         pl = self.cfg.get('oc_power_limit', 0)
         gc = self.cfg.get('oc_gpu_clock', 0)
         mc_idx = self.cfg.get('oc_mem_clock_idx', 0)
@@ -3492,14 +3131,6 @@ class LOQControl(QWidget):
                     f'X-GNOME-Autostart-enabled=true\n')
         self.refresh_toggles()
 
-    def toggle_theme(self):
-        new = 'light' if self.cfg.get('theme') == 'dark' else 'dark'
-        self.cfg['theme'] = new
-        save_config(self.cfg)
-        QMessageBox.information(
-            self, 'Theme',
-            f'Theme set to {new}. Restart the app to apply.')
-
     def check_updates(self):
         self.update_status.setText('Checking...')
         self.check_btn.setEnabled(False)
@@ -3572,7 +3203,6 @@ class LOQControl(QWidget):
     SHORTCUTS = [
         ('Alt+1 … Alt+4', 'Switch view — Monitor, Power, Battery, System'),
         ('Ctrl+1 … Ctrl+4', 'Set profile — Quiet, Balanced, Bal-Perf, Performance'),
-        ('Ctrl+P', 'Open the process manager'),
         ('Ctrl+E', 'Copy specifications to the clipboard'),
         ('Ctrl+/', 'Show this sheet'),
         ('Ctrl+Q', 'Quit'),
@@ -3590,8 +3220,6 @@ class LOQControl(QWidget):
             QShortcut(QKeySequence(f'Alt+{i+1}'), self).activated.connect(
                 lambda n=i: self.tabs.setActive(n))
         QShortcut(QKeySequence('Ctrl+Q'), self).activated.connect(self._quit)
-        QShortcut(QKeySequence('Ctrl+P'), self).activated.connect(
-            self._open_proc_manager)
         QShortcut(QKeySequence('Ctrl+E'), self).activated.connect(
             self._export_specs)
         for seq in ('Ctrl+/', 'Ctrl+?', 'F1'):

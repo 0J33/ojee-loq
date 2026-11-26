@@ -20,9 +20,12 @@ reading no matter which one you are looking at. The desktop app and the web
 module use the same four views — **Monitor / Power / Battery / System** — so
 switching between them costs you nothing.
 
-The web UI is built on [ojee-ui](https://github.com/0J33/ojee-ui) and the Qt
-palette is *generated from the same CSS tokens* at runtime (`theme.py`), which
-is what stops the two surfaces drifting apart.
+The desktop app follows **ojee-ui v2**, the monochrome "instrument panel"
+system [ojee-console](https://github.com/0J33/ojee-console) uses: white on
+black, one face (Geist Mono), zero radius, and colour only for state. Its Qt
+palette is *generated from the vendored `ojee-ui2.css` tokens* at runtime
+(`theme.py`; `python3 theme.py` checks the fallback against the CSS), which is
+what stops it drifting from the console.
 
 ## Security model
 
@@ -77,7 +80,7 @@ here is available in both.
 ### Power & Performance
 - **Performance Profiles** — Quiet, Balanced, Balanced Performance, Performance
 - **CPU Power Limit (TDP)** — Adjustable via Intel RAPL with slider markers for TDP reference
-- **GPU Overclock** — GPU clock lock, memory clock control with recommended position markers
+- **GPU Overclock** — GPU TGP (45–100 W via the Lenovo WMAE method), a core-clock floor lock and a memory-clock lock, with an **In effect** readout of what the driver actually enforces (Dynamic Boost's live power limit, real clocks, P-state). The clock controls are locks, not offsets — they cannot push the GPU past its stock boost
 - **GPU Mode** — Switch between Hybrid, Intel Only, and NVIDIA Only (requires reboot)
 
 ### Battery
@@ -94,7 +97,6 @@ here is available in both.
 ### System
 - **Specifications** — CPU, GPU, RAM, all disks with usage, connected displays with resolution, Wi-Fi, Ethernet, Bluetooth
 - **System Info** — NVIDIA driver, kernel, BIOS versions with update checker
-- **Dark / Light Theme** — Toggle between themes (saved to config)
 - **System Tray Icon** — Minimize to tray with quick profile switching from the context menu
 - **Four views** — Monitor / Power / Battery / System, the same split as the web module, rather than eleven cards in one scroll
 - **Autostart** — Optional start on login (minimized to tray)
@@ -163,7 +165,6 @@ because a human is sitting at the machine. The **agent** never does this; see
 |---|---|
 | Alt+1 … Alt+4 | Switch view — Monitor, Power, Battery, System |
 | Ctrl+1 … Ctrl+4 | Set profile — Quiet, Balanced, Bal-Perf, Performance |
-| Ctrl+P | Open the process manager |
 | Ctrl+E | Copy specifications to the clipboard |
 | Ctrl+/ | Show the shortcuts sheet |
 | Ctrl+Q | Quit |

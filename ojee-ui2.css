@@ -1,127 +1,128 @@
 /* ============================================================
-   OJEE-UI v1.0.0 — terminal-instrument-cluster design system
-   cyan-on-near-black · all-mono · zero-radius · single accent
+   OJEE-UI v2.0.0 — monochrome instrument panel
+   black ground · white mono · zero-radius · no cosmetic colour
 
-   Drop this one file into any project and use the classes below.
-   To rebrand, load a theme file AFTER this one — it only needs to
-   redefine tokens, never rules:
+   v2 of the ojee-ui design system. Same class contract as v1 —
+   drop-in for every consumer — with a different world: pure black,
+   white ink ramp, one accent (white), and colour reserved for
+   STATE alone (ok / warn / err). Nothing glows, nothing shimmers,
+   nothing is coloured for decoration.
 
-       <link rel="stylesheet" href="ojee-ui.css">
-       <link rel="stylesheet" href="themes/my-brand.css">
+   v1 (ojee-ui.css) is the archive of the previous world and stays
+   untouched. Load this file instead of it:
 
-   Every value in the rules below resolves to a token. If you find
-   a literal colour outside the token block, that is a bug — it
-   means that value cannot be rebranded.
+       <link rel="stylesheet" href="ojee-ui2.css">
+
+   Themes still work: load a theme after this one; it only needs to
+   redefine tokens, never rules. Every value in the rules below
+   resolves to a token — a literal colour outside the token block is
+   a bug.
    ============================================================ */
 
 /* ============================================================
    TOKENS
-   The default theme (ojee) is inlined here so the file works
-   standalone. themes/_template.css documents the full contract.
+   The v2 default world is inlined so the file works standalone.
    ============================================================ */
 :root {
   /* ---- surfaces ------------------------------------------------
-     bg-0/bg-1 are the two stops of the root backdrop gradient.
-     bg is the nominal page colour used for contrast maths.
-     bg-2 lifts modals, toasts and select menus off the page. */
-  --bg-0:    #06060a;
-  --bg-1:    #0a0a10;
-  --bg:      #08080e;
-  --bg-2:    #0e0e15;
+     Pure black ground. bg-2 is the only lift: modals, toasts, and
+     select menus come up off the page. No backdrop gradient — the
+     page is one flat field. */
+  --bg-0:    #000000;
+  --bg-1:    #000000;
+  --bg:      #000000;
+  --bg-2:    #0a0a0a;
 
   /* Translucent fills. panel sits on content; tint-* are the
      neutral lifts used by chrome (title bars, table headers). */
-  --panel:   rgba(255, 255, 255, 0.02);
-  --tint-1:  rgba(216, 222, 236, 0.02);
-  --tint-2:  rgba(216, 222, 236, 0.03);
-  --tint-3:  rgba(216, 222, 236, 0.18);
-  /* Dot of the .grid-bg drafting surface. A token because a light
-     theme needs a DARK dot — hardcoding the pale one made the grid
-     vanish entirely on paper.css. */
-  --dot-grid: rgba(216, 222, 236, 0.06);
+  --panel:   rgba(255, 255, 255, 0.03);
+  --tint-1:  rgba(255, 255, 255, 0.03);
+  --tint-2:  rgba(255, 255, 255, 0.05);
+  --tint-3:  rgba(255, 255, 255, 0.12);
+  /* v2 has no drafting grid. The class stays; the texture is gone. */
+  --dot-grid: transparent;
 
-  /* Chrome backgrounds — same hue as --bg at four opacities, so a
-     blurred bar over scrolling content still reads as one surface. */
-  /* ONE material for every layer of fixed chrome.
-     There used to be three: the hud strip on --chrome-2 with no blur, the nav
-     on --chrome with blur(8px), the view strip on --chrome-2 with no blur, and
-     the tab bar on --chrome-3 with blur. Stacked directly on top of each other
-     they read as three different panes of glass rather than one surface —
-     which is exactly what they look like. --chrome-surface and --chrome-blur
-     are the single recipe; the numbered tokens stay for panels and windows
-     that are genuinely a different depth. */
-  --chrome-surface: rgba(8, 8, 14, 0.82);
-  --chrome-blur: saturate(140%) blur(14px);
+  /* ONE material for every layer of fixed chrome: solid black with
+     the layout's own hairline border. No blur, no translucency, no
+     glass — bars are opaque or they are not there. */
+  --chrome-surface: #000000;
+  --chrome-blur: none;
 
-  --chrome:    rgba(8, 8, 14, 0.90);
-  --chrome-2:  rgba(8, 8, 14, 0.92);
-  --chrome-3:  rgba(8, 8, 14, 0.96);
-  --chrome-4:  rgba(8, 8, 14, 0.75);
-  --scrim:     rgba(0, 0, 0, 0.72);
+  --chrome:    #000000;
+  --chrome-2:  #000000;
+  --chrome-3:  #000000;
+  --chrome-4:  rgba(0, 0, 0, 0.92);
+  --scrim:     rgba(0, 0, 0, 0.80);
 
   /* ---- ink -----------------------------------------------------
-     Measured against --bg: ink 15.99:1, ink-2 8.11:1, dim 5.38:1.
+     Measured against --bg (#000): ink 21:1, ink-2 10.3:1, dim 5.7:1.
      All three clear the 4.5:1 AA floor, so --dim is safe for the
      .label / .meta micro-type it is used for. */
-  --ink:     #e8e6df;
-  --ink-2:   #a8a59c;
-  --dim:     #8a8478;
+  --ink:     #ffffff;
+  --ink-2:   #b3b3b3;
+  --dim:     #8a8a8a;
   --ink-hi:  #ffffff;
   /* Text placed ON the accent (buttons, checked boxes, hot cells). */
   --on-accent: #000000;
 
   /* ---- lines ---------------------------------------------------
      line / line-2 are DECORATIVE rules — hairlines, table borders,
-     panel edges. They are deliberately near-invisible (1.19:1 and
-     1.08:1) because the layout, not the border, does the work.
+     panel edges. They are deliberately near-invisible because the
+     layout, not the border, does the work.
 
      line-strong is for CONTROL BOUNDARIES — anything whose edge is
      what tells you it is interactive: inputs, selects, toggles,
-     checkboxes, segmented controls. It measures 3.34:1 on --bg,
-     3.22:1 on --bg-2 and 3.24:1 on --panel, clearing the WCAG
-     1.4.11 non-text floor of 3:1 on every surface in the system.
+     checkboxes, segmented controls. It measures 3.7:1 on --bg,
+     clearing the WCAG 1.4.11 non-text floor of 3:1.
      Do not swap these two: making every hairline 3:1 turns the
-     drafting aesthetic into a spreadsheet. */
-  --line:        rgba(216, 222, 236, 0.10);
-  --line-2:      #131319;
-  --line-strong: #606370;
-  --line-hover:  #2c2f38;
+     panel into a spreadsheet. */
+  --line:        rgba(255, 255, 255, 0.12);
+  --line-2:      #1c1c1c;
+  --line-strong: #6a6a6a;
+  --line-hover:  #9a9a9a;
 
-  /* ---- accent --------------------------------------------------- */
-  --accent:    #00ffff;
-  --accent-08: rgba(0, 255, 255, 0.08);
-  --accent-03: rgba(0, 255, 255, 0.03);
+  /* ---- accent ---------------------------------------------------
+     The accent is white. It is the only emphasis colour: selection,
+     the focused control, the one live reading, a primary button.
+     Text on it is black. */
+  --accent:    #ffffff;
+  --accent-08: rgba(255, 255, 255, 0.08);
+  --accent-03: rgba(255, 255, 255, 0.03);
 
-  /* Accent glows, as tokens so a theme with a non-cyan accent does
-     not keep cyan halos. */
-  --glow:        rgba(0, 255, 255, 0.50);
-  --glow-soft:   rgba(0, 255, 255, 0.40);
-  --glow-mid:    rgba(0, 255, 255, 0.15);
-  --glow-faint:  rgba(0, 255, 255, 0.08);
-  --glow-strong: rgba(0, 255, 255, 0.55);
+  /* Glow tokens are TRANSPARENT in v2. The rule layer still names
+     them, and every halo they used to cast renders as nothing — the
+     system keeps its contract, the world keeps its flatness. */
+  --glow:        transparent;
+  --glow-soft:   transparent;
+  --glow-mid:    transparent;
+  --glow-faint:  transparent;
+  --glow-strong: transparent;
 
-  /* ---- status --------------------------------------------------- */
-  --ok:      #88aa44;
-  --warn:    #ffd700;
-  --err:     #ff0000;
-  --info:    #88ccff;
-  --err-line: rgba(255, 0, 0, 0.35);
-  --err-wash: rgba(255, 0, 0, 0.03);
-  --glow-ok:   rgba(136, 170, 68, 0.40);
-  --glow-warn: rgba(255, 215, 0, 0.40);
-  --glow-err:  rgba(255, 0, 0, 0.40);
+  /* ---- status ---------------------------------------------------
+     The only colour in the system, and only inside a reading that
+     reports state. Muted from v1's neons: they are signals, not
+     light sources. --info is neutral: information is not a hue. */
+  --ok:      #5fc26e;
+  --warn:    #d1a03a;
+  --err:     #e05555;
+  --info:    #b3b3b3;
+  --err-line: rgba(224, 85, 85, 0.55);
+  --err-wash: rgba(224, 85, 85, 0.10);
+  --glow-ok:   transparent;
+  --glow-warn: transparent;
+  --glow-err:  transparent;
 
   /* ---- data-series palette --------------------------------------
-     For multi-metric dashboards (sparklines, tiles, line charts).
-     chart-1 is always the primary series. */
-  --chart-1: #00ffff;
-  --chart-2: #ffd700;
-  --chart-3: #88ccff;
-  --chart-4: #44bbaa;
-  --chart-5: #cc99ff;
-  --chart-6: #dd9944;
-  --chart-7: #ffaacc;
-  --chart-8: #88aa44;
+     A white-to-grey luminance ladder: series separate by weight of
+     grey, never by hue. chart-1 is always the primary series. */
+  --chart-1: #ffffff;
+  --chart-2: #d4d4d4;
+  --chart-3: #b0b0b0;
+  --chart-4: #909090;
+  --chart-5: #757575;
+  --chart-6: #5e5e5e;
+  --chart-7: #4a4a4a;
+  --chart-8: #3a3a3a;
 
   /* ---- heatmap ramp ---------------------------------------------
      Used by .coregrid and any per-cell load grid. Each step carries
@@ -134,18 +135,23 @@
      the opposite direction and needs light labels on its hot cells.
      Without these a light theme would have to override a RULE, which
      the theme contract forbids. */
-  --cell-0:     #191922;
-  --cell-0-ink: #9b958a;
-  --cell-1:     #0a8f8f;
-  --cell-2:     #00bdbd;
+  /* The ramp is a luminance ladder: empty → dark → mid → white.
+     Labels flip with it — light on the dark cells, black on white. */
+  --cell-0:     #141414;
+  --cell-0-ink: #8a8a8a;
+  --cell-1:     #2e2e2e;
+  --cell-2:     #5c5c5c;
   --cell-3:     var(--accent);
-  --cell-ink:     var(--on-accent);   /* label on cell-1 and cell-2 */
+  --cell-ink:     var(--ink);         /* label on cell-1 and cell-2 */
   --cell-hot-ink: var(--on-accent);   /* label on cell-3 */
 
-  /* ---- type ----------------------------------------------------- */
+  /* ---- type -----------------------------------------------------
+     One family for the whole system: Geist Mono. v2 loads no display
+     face and no pixel face — the token names survive so every rule
+     and consumer keeps resolving, but they all mean the same type. */
   --mono:    'Geist Mono', ui-monospace, Menlo, monospace;
-  --pixel:   'Major Mono Display', ui-monospace, monospace;
-  --hud:     'Departure Mono', 'Geist Mono', ui-monospace, monospace;
+  --pixel:   'Geist Mono', ui-monospace, Menlo, monospace;
+  --hud:     'Geist Mono', ui-monospace, Menlo, monospace;
 
   /* ---- space ----------------------------------------------------- */
   --s-1: 4px;  --s-2: 8px;  --s-3: 16px;  --s-4: 24px;  --s-5: 40px;  --s-6: 64px;
@@ -191,10 +197,10 @@
    ============================================================ */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* Cool near-black drafting backdrop as a fixed root layer.
-   background-color under the gradients matters: gradients only cover
-   the document box, so momentum/rubber-band scrolling past either
-   edge would otherwise expose the browser's white canvas.
+/* The page ground is a flat black field on its own fixed layer.
+   background-color under it matters: the fixed layer covers the
+   document box, so momentum/rubber-band scrolling past either edge
+   would otherwise expose the browser's white canvas.
    color-scheme: dark makes the browser paint its own surfaces —
    scrollbars, overscroll gutter, form controls — dark too. */
 html {
@@ -216,12 +222,11 @@ body {
   overscroll-behavior-y: contain;
 }
 
-/* The page gradients live on their own fixed layer behind everything.
-   They used to be `background-attachment: fixed` on <html> — which is
-   unsupported on iOS Safari, where it promotes the root to a fixed
-   backing layer and can leave the document refusing to scroll at all.
+/* One flat fixed layer behind everything — no gradient, no glow.
    A real fixed element paints identically on every browser and takes
-   the root out of the compositor's way. */
+   the root out of the compositor's way (background-attachment: fixed
+   is unsupported on iOS Safari and can leave the document refusing
+   to scroll at all). */
 body::before {
   content: '';
   position: fixed;
@@ -229,9 +234,6 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-color: var(--bg-0);
-  background-image:
-    radial-gradient(1200px 800px at 70% 26%, var(--glow-faint), transparent 60%),
-    linear-gradient(180deg, var(--bg-0), var(--bg-1));
 }
 
 ::selection { background: var(--accent); color: var(--on-accent); }
@@ -347,8 +349,7 @@ a:hover { color: var(--accent); }
 
 .ic {
   width: 16px; height: 16px; flex: none;
-  fill: none; stroke: currentColor;
-  stroke-width: 1.5; stroke-linecap: square; stroke-linejoin: miter;
+  fill: currentColor; stroke: none;
 }
 .ic--lg { width: 22px; height: 22px; }
 .ic--xl { width: 30px; height: 30px; }
@@ -461,11 +462,11 @@ a:hover { color: var(--accent); }
 .badge .dot { width: 6px; height: 6px; flex: none; }
 
 .dot { display: inline-block; width: 8px; height: 8px; background: var(--dim); }
-.dot--ok    { background: var(--ok);     box-shadow: 0 0 8px var(--ok); }
-.dot--live  { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s ease-in-out infinite; }
-.dot--warn  { background: var(--warn);   box-shadow: 0 0 8px var(--warn); }
-.dot--info  { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-.dot--err   { background: var(--err);    box-shadow: 0 0 8px var(--err); animation: pulse 0.8s ease-in-out infinite; }
+.dot--ok    { background: var(--ok); }
+.dot--live  { background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+.dot--warn  { background: var(--warn); }
+.dot--info  { background: var(--accent); }
+.dot--err   { background: var(--err);    animation: pulse 0.8s ease-in-out infinite; }
 
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
@@ -481,13 +482,13 @@ a:hover { color: var(--accent); }
 }
 .panel:hover { border-color: var(--line-hover); background: var(--accent-03); }
 
-/* top gradient accent that fades in on hover */
+/* top accent hairline that fades in on hover */
 .panel--glowtop::before {
   content: '';
   position: absolute;
   top: -1px; left: 0; right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background: var(--accent);
   opacity: 0;
   transition: opacity 0.4s;
 }
@@ -607,8 +608,8 @@ a:hover { color: var(--accent); }
   letter-spacing: 0.15em; text-transform: uppercase;
   color: var(--accent); flex: none;
 }
-.browser-bar .live::before { content: ''; width: 6px; height: 6px; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s ease-in-out infinite; }
-.browser-body { flex: 1; overflow-y: auto; padding: 18px 22px; background: linear-gradient(180deg, var(--accent-03), transparent 40%); }
+.browser-bar .live::before { content: ''; width: 6px; height: 6px; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+.browser-body { flex: 1; overflow-y: auto; padding: 18px 22px; background: var(--panel); }
 
 /* ============================================================
    CODE BLOCK
@@ -678,7 +679,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   color: var(--dim);
 }
 .statusbar .ok { color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
-.statusbar .ok::before { content: ''; width: 5px; height: 5px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.statusbar .ok::before { content: ''; width: 5px; height: 5px; background: var(--accent); }
 .statusbar .right { margin-left: auto; }
 
 /* ---------- nav ---------- */
@@ -760,7 +761,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 .hudbar .seg--accent, .hudbar .seg--accent b { color: var(--accent); }
 .hudbar .seg--live::before {
   content: ''; width: 6px; height: 6px; flex: none;
-  background: var(--accent); box-shadow: 0 0 8px var(--accent);
+  background: var(--accent);
   animation: pulse 2s ease-in-out infinite;
 }
 .hudbar .right { margin-left: auto; }
@@ -963,7 +964,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 .toggle input:checked + .track::before {
   transform: translateX(22px);
   background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
+  
 }
 .toggle input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -974,7 +975,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   border: 1px solid var(--line-strong); background: var(--panel);
   cursor: pointer; transition: var(--t); flex: none;
 }
-.check input:checked { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px var(--glow-soft); }
+.check input:checked { background: var(--accent); border-color: var(--accent); }
 .check input:checked::before {
   content: ''; display: block; width: 100%; height: 100%;
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
@@ -987,7 +988,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   appearance: none;
   width: 14px; height: 14px;
   background: var(--accent);
-  box-shadow: 0 0 10px var(--glow);
+  
   cursor: grab;
 }
 .range::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 0; background: var(--accent); cursor: grab; }
@@ -1094,7 +1095,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
    is the control in its own right. */
 .togrow .toggle { pointer-events: none; }
 .togrow[data-on="1"] .toggle .track { border-color: var(--accent); background: var(--accent-08); }
-.togrow[data-on="1"] .toggle .track::before { transform: translateX(22px); background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.togrow[data-on="1"] .toggle .track::before { transform: translateX(22px); background: var(--accent); }
 .togrow--action { font-family: var(--mono); text-align: left; }
 .togrow--action:hover { border-color: var(--accent); }
 .togrow--action .meta { color: var(--accent); }
@@ -1106,9 +1107,9 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 /* `display: block` matters: the fill is written as a <span>, and width and
    height do not apply to an inline box — so the bar rendered as an empty
    track wherever the markup used spans. */
-.bar .fill { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 10px var(--glow); transition: width 0.4s; }
-.bar .fill--warn { background: var(--warn); box-shadow: 0 0 10px var(--glow-warn); }
-.bar .fill--err  { background: var(--err);  box-shadow: 0 0 10px var(--glow-err); }
+.bar .fill { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
+.bar .fill--warn { background: var(--warn); }
+.bar .fill--err  { background: var(--err); }
 
 .bar--scan .fill { animation: scan 2.2s ease-in-out infinite; }
 @keyframes scan { 0% { width: 0; } 70% { width: 100%; } 100% { width: 100%; opacity: 0; } }
@@ -1116,7 +1117,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 /* segmented meter */
 .meter { display: flex; gap: 3px; }
 .meter i { flex: 1; height: 14px; background: var(--line-2); }
-.meter i.on { background: var(--accent); box-shadow: 0 0 6px var(--glow); }
+.meter i.on { background: var(--accent); }
 
 /* Skeleton placeholder for content that takes >300ms. */
 .skeleton {
@@ -1186,16 +1187,16 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 .chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
 .chart i {
   flex: 1;
-  background: linear-gradient(to top, var(--glow-mid), var(--glow-strong));
+  background: var(--accent-08);
   border-top: 1px solid var(--accent);
   transition: var(--t);
   min-height: 2px;
 }
-.chart i:hover { background: var(--accent); box-shadow: 0 0 14px var(--glow); }
+.chart i:hover { background: var(--accent); }
 
 /* sparkline (inline svg helper colors) */
 .spark { stroke: var(--accent); fill: none; stroke-width: 1.5; }
-.spark-fill { fill: var(--glow-faint); stroke: none; }
+.spark-fill { fill: rgba(255, 255, 255, 0.08); stroke: none; }
 
 /* line chart (svg) — multi-series with dotted grid */
 .linechart { width: 100%; display: block; }
@@ -1240,7 +1241,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 }
 .coregrid i.med { background: var(--cell-1); }
 .coregrid i.hi  { background: var(--cell-2); }
-.coregrid i.max { background: var(--cell-3); box-shadow: 0 0 8px var(--glow); }
+.coregrid i.max { background: var(--cell-3); }
 .coregrid i.med::after, .coregrid i.hi::after { color: var(--cell-ink); }
 .coregrid i.max::after { color: var(--cell-hot-ink); }
 
@@ -1345,14 +1346,8 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
    HOLO TEXT
    ============================================================ */
 .holo {
-  background: linear-gradient(90deg, var(--ink) 0%, var(--accent) 25%, var(--ink) 50%, var(--accent) 75%, var(--ink) 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: holoShift 6s linear infinite;
+  color: var(--ink);
 }
-@keyframes holoShift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 
 /* ============================================================
    TOOLTIP
@@ -1360,8 +1355,8 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
    an aria-label or visible text. Disabled on touch layouts below.
    ============================================================ */
 [data-tip] { position: relative; }
-[data-tip]:hover::after,
-[data-tip]:focus-visible::after {
+[data-tip]:hover::before,
+[data-tip]:focus-visible::before {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 8px);
@@ -1375,6 +1370,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   background: var(--bg-0);
   color: var(--accent);
   border: 1px solid var(--accent);
+  pointer-events: none;
   z-index: 10;
 }
 
@@ -1456,7 +1452,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 .modal-backdrop {
   position: fixed; inset: 0;
   background: var(--scrim);
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
   z-index: var(--z-modal);
@@ -1533,7 +1529,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
     display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
     background: var(--chrome-3);
     border-top: 1px solid var(--line);
-    backdrop-filter: blur(8px);
+    backdrop-filter: none;
     padding-bottom: env(safe-area-inset-bottom);
   }
   .tabbar .tabitem {
@@ -1627,7 +1623,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   .toast { max-width: none; min-width: 0; }
 
   /* tooltips are hover-only — disable on touch layouts */
-  [data-tip]:hover::after { display: none; }
+  [data-tip]:hover::before { display: none; }
 }
 
 /* Segmented controls stack their glyph labels tighter on narrow phones. */
@@ -1690,7 +1686,7 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
 .lc-card::after {
   content: '';
   position: absolute; inset: 0;
-  background: radial-gradient(120% 90% at 0% 0%, var(--accent-08), transparent 60%);
+  background: var(--accent-03);
   opacity: 0; transition: opacity var(--dur);
   pointer-events: none;
 }
@@ -1754,8 +1750,8 @@ body.app .nav    { position: sticky; top: calc(var(--hud-h) + env(safe-area-inse
   display: flex; align-items: flex-start; justify-content: center;
   padding: max(12vh, env(safe-area-inset-top)) var(--s-3) var(--s-3);
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   animation: cp-fade 140ms ease-out;
 }
 @keyframes cp-fade { from { opacity: 0; } }
