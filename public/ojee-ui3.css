@@ -1,5 +1,11 @@
 /* ==========================================================================
-   ojee-ui v3 — the ojee.console design system (2026-11 redesign)
+   ojee-ui v3 → v4 "glass" (2026-12): the ojee.console design system,
+   re-skinned on the Vaulto system (a black glass panel under one soft
+   light). Same file name, same classes, same tokens, same phone fixes —
+   modules render in the new look without changes. The v4 skin is the last
+   section of this file; tokens below were retuned in place.
+
+   (v3 notes follow)
 
    VOICE  a personal control console, Vercel / Linear grade; dark is the hero
    COLOUR neutral greys, one accent (electric cyan), colour otherwise only for
@@ -28,12 +34,14 @@
 
 /* ---------- fonts (self-hosted, OFL — fonts/OFL-Geist.txt) ---------- */
 @font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter Tight";src:url("fonts/InterTight-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 
 /* ---------- tokens ---------- */
 :root{
-  --page:#fafafa;--panel:#ffffff;--raised:#f4f4f5;--hover:#f0f0f1;--line:#e9e9eb;--line-2:#dcdcdf;
-  --fg:#0b0b0c;--fg-2:#56565c;--fg-3:#6b6b72;--inv:#0b0b0c;--inv-fg:#fafafa;
+  --page:#f1f1f2;--panel:#ffffff;--raised:#f2f2f3;--hover:#e9e9eb;--line:rgba(0,0,0,.075);--line-2:rgba(0,0,0,.13);
+  --fg:#0b0b0c;--fg-2:#4f4f55;--fg-3:#66666d;--inv:#0b0b0c;--inv-fg:#fafafa;
+  --glass-1:rgba(255,255,255,.92);--glass-2:rgba(255,255,255,.74);--edge-hi:rgba(255,255,255,.9);--spot:rgba(255,255,255,.9);--rail-1:#e9e9eb;--rail-2:#e3e3e6;--tile-1:#ffffff;--tile-2:#ececee;--btn-1:#ffffff;--btn-2:#f1f1f3;
   --ok:#15803d;--warn:#b45309;--err:#d92d20;--info:var(--fg-2);
   --term:#0c0c0d;--term-fg:#d8d8dc;--term-2:#8c8c94;--term-line:#1d1d20;
   --scrim:rgba(10,10,12,.32);
@@ -41,35 +49,38 @@
   --sh-2:0 8px 24px -6px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.05);
   --sh-3:0 24px 60px -12px rgba(0,0,0,.22),0 4px 12px rgba(0,0,0,.06);
   --acc-cyan:#0e7490;--acc-orange:#c2410c;--acc-violet:#6d3cf0;
-  --font-sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-sans:"Inter Tight","Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-fig:"Geist","Inter Tight",ui-sans-serif,system-ui,sans-serif;
   --font-mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  --r-1:4px;--r-2:6px;--r-3:8px;--r-4:10px;--r-5:14px;
+  --r-1:6px;--r-2:10px;--r-3:16px;--r-4:18px;--r-5:22px;
   --ease-out:cubic-bezier(.23,1,.32,1);
   --ease-io:cubic-bezier(.77,0,.175,1);
   --ease-drawer:cubic-bezier(.32,.72,0,1);
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
   --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
-  --side-w:232px;--topbar-h:52px;--tabbar-h:58px;
+  --side-w:248px;--topbar-h:54px;--tabbar-h:62px;
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --page:#0a0a0a;--panel:#111112;--raised:#18181a;--hover:#1c1c1e;--line:#232325;--line-2:#2f2f32;
-  --fg:#ededef;--fg-2:#a3a3aa;--fg-3:#8a8a92;--inv:#ededef;--inv-fg:#0a0a0a;
-  --ok:#3fcf7f;--warn:#f2b13c;--err:#ff6262;
-  --term:#080808;--scrim:rgba(0,0,0,.5);
-  --sh-1:0 1px 2px rgba(0,0,0,.4);
-  --sh-2:0 10px 30px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.02);
-  --sh-3:0 28px 70px -12px rgba(0,0,0,.75);
-  --acc-cyan:#2fd8ee;--acc-orange:#ff7a35;--acc-violet:#a48bff;
+  --page:#000000;--panel:#141414;--raised:#1f1f1f;--hover:#262626;--line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.13);
+  --fg:#ffffff;--fg-2:#bdbdbd;--fg-3:#919191;--inv:#ededef;--inv-fg:#0a0a0a;
+  --ok:#3ddc84;--warn:#f5b947;--err:#ff5c5c;
+  --term:#050505;--scrim:rgba(0,0,0,.55);
+  --sh-1:none;
+  --sh-2:0 16px 40px -12px rgba(0,0,0,.85);
+  --sh-3:0 40px 90px -20px #000;
+  --acc-cyan:#22d3ee;--acc-orange:#ff6a2b;--acc-violet:#a78bfa;
+  --glass-1:rgba(255,255,255,.07);--glass-2:rgba(255,255,255,.025);--edge-hi:rgba(255,255,255,.1);--spot:rgba(255,255,255,.42);--rail-1:#181818;--rail-2:#131313;--tile-1:#3a3a3a;--tile-2:#2a2a2a;--btn-1:#2c2c2c;--btn-2:#202020;
   color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --page:#0a0a0a;--panel:#111112;--raised:#18181a;--hover:#1c1c1e;--line:#232325;--line-2:#2f2f32;
-    --fg:#ededef;--fg-2:#a3a3aa;--fg-3:#8a8a92;--inv:#ededef;--inv-fg:#0a0a0a;
-    --ok:#3fcf7f;--warn:#f2b13c;--err:#ff6262;--term:#080808;--scrim:rgba(0,0,0,.5);
-    --sh-1:0 1px 2px rgba(0,0,0,.4);--sh-2:0 10px 30px -8px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.02);--sh-3:0 28px 70px -12px rgba(0,0,0,.75);
-    --acc-cyan:#2fd8ee;--acc-orange:#ff7a35;--acc-violet:#a48bff;color-scheme:dark;
+    --page:#000000;--panel:#141414;--raised:#1f1f1f;--hover:#262626;--line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.13);
+    --fg:#ffffff;--fg-2:#bdbdbd;--fg-3:#919191;--inv:#ededef;--inv-fg:#0a0a0a;
+    --ok:#3ddc84;--warn:#f5b947;--err:#ff5c5c;--term:#050505;--scrim:rgba(0,0,0,.55);
+    --sh-1:none;--sh-2:0 16px 40px -12px rgba(0,0,0,.85);--sh-3:0 40px 90px -20px #000;
+    --acc-cyan:#22d3ee;--acc-orange:#ff6a2b;--acc-violet:#a78bfa;
+    --glass-1:rgba(255,255,255,.07);--glass-2:rgba(255,255,255,.025);--edge-hi:rgba(255,255,255,.1);--spot:rgba(255,255,255,.42);--rail-1:#181818;--rail-2:#131313;--tile-1:#3a3a3a;--tile-2:#2a2a2a;--btn-1:#2c2c2c;--btn-2:#202020;color-scheme:dark;
   }
 }
 :root{--acc:var(--acc-cyan)}
@@ -358,6 +369,8 @@ a.row,button.row{width:100%;text-align:left;transition:background-color 120ms ea
 .srow .qa{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;position:relative;z-index:1}
 .srow .qa .chip .i{width:14px;height:14px}
 .srow .qa .chip[aria-pressed="true"] .i{color:var(--acc)}
+/* phones: chips on a two-column grid, so four of them are two even rows, never 3 + 1 */
+@container app (max-width:699px){.srow .qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.srow .qa .chip{min-width:0}.srow .qa .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .srow .line{grid-area:m;color:var(--fg-2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @container app (min-width:700px){
   .srows.nospark .srow{grid-template-columns:200px minmax(0,1fr) 0 16px}
@@ -630,6 +643,13 @@ table.t tr.grp td{background:var(--raised);font-size:12px;font-weight:600;color:
   --line-strong:var(--line-2);--line-hover:var(--fg-3);--err-wash:color-mix(in srgb,var(--err) 10%,transparent);
   --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
   --radius:var(--r-3);--radius-sm:var(--r-2);
+  /* v2 names Remote's full-screen session / shell / files pages still use */
+  --bg-0:var(--page);--bg-2:var(--raised);--tint-1:var(--hover);
+  --chrome-surface:color-mix(in srgb,var(--panel) 88%,transparent);--chrome-2:var(--panel);--chrome-3:var(--raised);
+  --chrome-blur:saturate(140%) blur(14px);
+  --accent-08:color-mix(in srgb,var(--acc) 8%,transparent);--accent-03:color-mix(in srgb,var(--acc) 3%,transparent);
+  --mono:var(--font-mono);--hud:var(--font-mono);
+  --dur:.3s;--dur-2:.15s;--hit:44px;--z-modal:300;
 }
 .ic{width:16px;height:16px;flex:none;fill:currentColor;vertical-align:middle}
 .ic--sm{width:14px;height:14px}.ic--lg{width:20px;height:20px}.ic--xl{width:24px;height:24px}
@@ -642,3 +662,300 @@ table.t tr.grp td{background:var(--raised);font-size:12px;font-weight:600;color:
 .table-wrap{overflow-x:auto}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg-2)}
 .panel>.empty{padding:32px 16px}
+
+/* Phone sheets (More, inbox, module sheets): 2026-11-26 fixes.
+   - the last thing in a bottom sheet clears the home indicator;
+   - the header drags as well as the handle (touch-action none there only);
+   - while a sheet is open the page behind cannot scroll (iOS hands short or
+     top-of-list scrolls to whatever is underneath). */
+.inbox>.ibody:last-child{padding-bottom:calc(8px + var(--safe-b))}
+.sheet>.sheet-b:last-child{padding-bottom:calc(16px + var(--safe-b))}
+.sheet>.sheet-b.flush:last-child{padding-bottom:var(--safe-b)}
+.inbox .ih,.sheet .sheet-h{touch-action:none}
+.inbox .ibody,.sheet .sheet-b{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+html.sheet-lock,html.sheet-lock body{overscroll-behavior:none}
+html.sheet-lock .main,html.sheet-lock .page-scroll{overflow:hidden!important;touch-action:none}
+.scrim.on,.sheet-bg.on{touch-action:none}
+/* Phones: no input below 16px, or iOS zooms the page when it is focused
+   (search, palette, forms). Pinch zoom is also off (viewport meta). */
+@media (max-width:1199px){input,select,textarea,[contenteditable="true"]{font-size:16px!important}}
+html{touch-action:manipulation}
+/* iPhone: the frame is pinned to the screen and the document itself never
+   scrolls. With a 100dvh frame inside a scrollable body, Safari's toolbar
+   changing size left a few px of document scroll, and the bottom bar's
+   safe-area spacing came out wrong until the bar itself was scrolled. */
+/* The document is as tall as the frame (--app-h): body is a size container,
+   so it is the containing block of fixed layers inside it (a module's full-
+   screen session view); at 100% it stopped 47px short on the iPhone home-screen
+   app and cut off whatever sat at the bottom of those layers. */
+html:has(body>.shell),html:has(#app.shell){height:var(--app-h,100%);overflow:hidden;overscroll-behavior:none}
+body:has(>.shell),body:has(>#app.shell){height:var(--app-h,100%);overflow:hidden;overscroll-behavior:none}
+.shell{position:fixed;top:0;left:0;right:0;bottom:auto;height:var(--app-h,100vh)}
+@supports (height:100dvh){.shell{height:var(--app-h,100dvh)}}
+
+/* ==========================================================================
+   v4 skin — "glass" (Vaulto system, cyan). Overrides the v3 component looks;
+   layout, behaviour and every phone fix above stay as they are.
+   Motion follows Emil Kowalski's rules: only state changes move, 120–260ms,
+   strong ease-out, transform/opacity/clip-path only, nothing on the palette.
+   ========================================================================== */
+body{font-feature-settings:"ss01","cv11";letter-spacing:-.005em}
+.mv,.fig{font-family:var(--font-fig);font-weight:600;font-variant-numeric:tabular-nums slashed-zero;font-feature-settings:"tnum" 1,"zero" 1}
+
+/* the light falling on the panel: one soft spotlight over the content */
+.main::before{content:"";position:absolute;inset:0 0 auto 0;height:640px;pointer-events:none;z-index:-1;
+  background:radial-gradient(980px 520px at 56% -150px,var(--spot),transparent 72%),radial-gradient(1400px 640px at 60% -60px,color-mix(in srgb,var(--spot) 12%,transparent),transparent 78%)}
+/* no stacking context on .page: full-screen module layers (Claude's session
+   on phones, remote sessions) must stay above the console's own bars */
+@container app (max-width:699px){.main::before{height:460px;background:radial-gradient(700px 360px at 50% -140px,color-mix(in srgb,var(--spot) 70%,transparent),transparent 74%)}}
+:root[data-theme="light"] .main::before{opacity:.0}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .main::before{opacity:0}}
+
+/* scrollbars: a thin capsule inside the glass */
+*{scrollbar-color:color-mix(in srgb,var(--fg) 18%,transparent) transparent}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 16%,transparent);border:4px solid transparent;border-radius:999px;background-clip:padding-box;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--fg) 28%,transparent)}
+::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+
+/* ---------- shell ---------- */
+.wm{font-size:16px}
+.side{background:linear-gradient(180deg,var(--rail-1),var(--rail-2));border-right:0;box-shadow:inset -1px 0 0 var(--line);padding:20px 14px 14px}
+.side .wm{font-size:19px;padding:4px 8px 20px}
+.kbtn{height:36px;border-radius:999px;border:0;background:color-mix(in srgb,var(--fg) 6%,transparent);box-shadow:inset 0 1px 0 var(--edge-hi);padding:0 6px 0 12px;margin-bottom:16px}
+.kbtn kbd{border:0;background:color-mix(in srgb,var(--fg) 10%,transparent);border-radius:999px;padding:4px 8px}
+.nav{height:36px;border-radius:var(--r-2);gap:12px;padding:0 9px;color:var(--fg-2);font-weight:400;font-size:14px}
+.nav>.i{width:22px;height:22px;padding:4px;border-radius:7px;background:linear-gradient(180deg,var(--tile-1),var(--tile-2));color:var(--fg-2);box-shadow:inset 0 1px 0 var(--edge-hi);transition:background-color 160ms ease,color 160ms ease}
+.nav[aria-current="page"],.nav[aria-expanded="true"]{background:linear-gradient(180deg,color-mix(in srgb,var(--fg) 11%,transparent),color-mix(in srgb,var(--fg) 6%,transparent));color:var(--fg);box-shadow:inset 0 1px 0 var(--edge-hi),0 6px 16px -8px rgba(0,0,0,.8)}
+.nav[aria-current="page"]>.i{background:linear-gradient(180deg,#f2f2f2,#cfcfcf);color:#111}
+.nav.down>.i{background:color-mix(in srgb,var(--warn) 30%,var(--tile-2));color:#fff}
+.nav:active{transform:scale(.98)}
+.nav{transition:background-color 140ms ease,color 140ms ease,transform 120ms var(--ease-out)}
+.side-sep{background:linear-gradient(90deg,transparent,var(--line-2) 25%,var(--line-2) 75%,transparent)}
+.side-foot{border-top:0;position:relative}
+.side-foot::before{content:"";position:absolute;left:8px;right:8px;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--line-2) 25%,var(--line-2) 75%,transparent)}
+@media (hover:hover) and (pointer:fine){.nav:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}.nav[aria-current="page"]:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--fg) 11%,transparent),color-mix(in srgb,var(--fg) 6%,transparent))}}
+
+.topbar{border-bottom:0;background:color-mix(in srgb,var(--page) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%)}
+.topbar .wm{font-size:18px}
+/* phones: the tab bar floats as one glass pill above the home indicator */
+.tabbar{border-top:0;margin:0 calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l));padding:5px;border-radius:22px;
+  background:color-mix(in srgb,#1c1c1c 82%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 40px -12px #000,0 0 0 1px rgba(255,255,255,.06)}
+:root[data-theme="light"] .tabbar{background:color-mix(in srgb,#fff 86%,transparent);box-shadow:0 12px 30px -12px rgba(0,0,0,.25),0 0 0 1px var(--line)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tabbar{background:color-mix(in srgb,#fff 86%,transparent);box-shadow:0 12px 30px -12px rgba(0,0,0,.25),0 0 0 1px var(--line)}}
+.tab{height:calc(var(--tabbar-h) - 10px);border-radius:16px;transition:color 150ms ease,background-color 160ms ease}
+.tab[aria-current="page"]{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+
+/* module view tabs: a pill track (edges fade only where there is more) */
+.vtabs{border-bottom:0;display:flex;width:max-content;max-width:100%;padding:3px;gap:2px;border-radius:999px;background:color-mix(in srgb,var(--fg) 5%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.35);margin:0 0 20px}
+.vtabs a{height:32px;padding:0 15px;border-radius:999px;font-weight:400;transition:color 150ms ease,background-color 160ms ease}
+.vtabs a[aria-current="page"]{background:linear-gradient(180deg,color-mix(in srgb,var(--fg) 15%,transparent),color-mix(in srgb,var(--fg) 9%,transparent));box-shadow:inset 0 1px 0 var(--edge-hi)}
+.vtabs a[aria-current="page"]::after{display:none}
+@property --fl{syntax:"<length>";inherits:false;initial-value:0px}
+@property --fr{syntax:"<length>";inherits:false;initial-value:0px}
+@keyframes ui4-edges{0%{--fl:0px;--fr:28px}6%{--fl:28px;--fr:28px}94%{--fl:28px;--fr:28px}100%{--fl:28px;--fr:0px}}
+@supports (animation-timeline:scroll()){
+  .vtabs,.seg,.keys,.scroll-x{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);animation:ui4-edges linear both;animation-timeline:scroll(self inline)}
+}
+
+/* counts, dots */
+.cnt{border-radius:7px;height:20px;line-height:20px;min-width:22px;padding:0 6px;font-weight:600;background:color-mix(in srgb,var(--fg) 9%,transparent);color:var(--fg)}
+.bdg{box-shadow:0 0 0 2px var(--page)}
+
+/* ---------- page ---------- */
+.ph h1{font:600 30px/1.08 var(--font-fig);letter-spacing:-.04em}
+@container app (max-width:699px){.ph h1{font-size:26px}}
+.ph p{color:var(--fg-3)}
+.sh h2{font:600 15px var(--font-fig);letter-spacing:-.02em}
+
+/* panels are glass: translucent, lit along the top edge */
+.panel{border:0;border-radius:var(--r-3);background:linear-gradient(170deg,var(--glass-1),var(--glass-2) 62%);box-shadow:inset 0 1px 0 var(--edge-hi),0 0 0 1px var(--line)}
+:root[data-theme="light"] .panel{background:var(--panel);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 1px var(--line),0 8px 24px -14px rgba(0,0,0,.18)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .panel{background:var(--panel);box-shadow:0 0 0 1px var(--line),0 8px 24px -14px rgba(0,0,0,.18)}}
+.panel.clip{overflow:hidden}
+.panel.pad{padding:18px}
+/* textured panel: a fixed mosaic of grey cells fading from the top-right (Vaulto) */
+.tex{position:relative;isolation:isolate}
+.tex::before{content:"";position:absolute;top:0;right:0;width:264px;height:168px;max-width:100%;max-height:100%;pointer-events:none;z-index:-1;border-top-right-radius:inherit;background:url("ui4-mosaic.png") right top/264px 168px no-repeat;image-rendering:pixelated;
+  -webkit-mask-image:radial-gradient(100% 100% at 100% 0%,#000 0%,rgba(0,0,0,.5) 38%,transparent 72%);mask-image:radial-gradient(100% 100% at 100% 0%,#000 0%,rgba(0,0,0,.5) 38%,transparent 72%)}
+
+/* ---------- buttons: pills ---------- */
+.btn{border:0;border-radius:999px;height:32px;padding:0 15px;font-weight:500;background:linear-gradient(180deg,var(--btn-1),var(--btn-2));box-shadow:inset 0 1px 0 var(--edge-hi),0 0 0 1px var(--line);transition:transform 140ms var(--ease-out),filter 160ms ease,opacity 120ms ease}
+.btn.sm,.btn--sm{height:28px;padding:0 12px}
+.btn.lg{height:40px;padding:0 20px}
+.btn.pri,.btn--primary,.btn.acc{color:#031418;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 86%,#fff),var(--acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px -10px color-mix(in srgb,var(--acc) 70%,transparent)}
+.btn.ghost,.btn--ghost{background:transparent;box-shadow:none}
+.btn.danger,.btn--danger{color:var(--err)}
+.btn.danger.solid,.btn--danger.solid{background:linear-gradient(180deg,color-mix(in srgb,var(--err) 85%,#fff),var(--err));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.ib{border-radius:50%}
+.ib.on{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover,.btn.pri:hover,.btn--primary:hover,.btn.acc:hover,.btn.danger.solid:hover{background:linear-gradient(180deg,var(--btn-1),var(--btn-2));filter:brightness(1.18)}
+  .btn.pri:hover,.btn--primary:hover,.btn.acc:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 86%,#fff),var(--acc));filter:brightness(1.06)}
+  .btn.danger.solid:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--err) 85%,#fff),var(--err))}
+  .btn.ghost:hover,.btn--ghost:hover{background:color-mix(in srgb,var(--fg) 7%,transparent);filter:none}
+  .ib:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+}
+.chip{border:0;border-radius:999px;height:30px;padding:0 13px;background:color-mix(in srgb,var(--fg) 6%,transparent);box-shadow:inset 0 1px 0 var(--edge-hi),0 0 0 1px var(--line);font-weight:500}
+.chip[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.chip[aria-pressed="true"] .i{color:var(--acc)}
+
+/* tags, severity */
+.tag{border:0;border-radius:6px;height:21px;padding:0 8px;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg-2)}
+.sev{border-radius:50%}
+.sic{border:0;border-radius:50%;width:34px;height:34px;background:linear-gradient(180deg,var(--btn-1),var(--btn-2));box-shadow:inset 0 1px 0 var(--edge-hi),0 0 0 1px var(--line);color:var(--fg)}
+
+/* segmented: a pill track; one pill slides under the current option (clip-path, see ojee-ui3.js) */
+.seg{border:0;border-radius:999px;padding:3px;background:color-mix(in srgb,var(--fg) 6%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.seg button,.seg a{border-radius:999px;height:28px;padding:0 13px;font-weight:500}
+.seg.sm button{height:24px;padding:0 10px}
+.seg:not(.js) button[aria-pressed="true"]{background:linear-gradient(180deg,color-mix(in srgb,var(--fg) 16%,transparent),color-mix(in srgb,var(--fg) 10%,transparent));box-shadow:inset 0 1px 0 var(--edge-hi)}
+.seg .ind{top:3px;bottom:3px;left:3px;width:auto;right:auto;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--fg) 16%,transparent),color-mix(in srgb,var(--fg) 10%,transparent));box-shadow:inset 0 1px 0 var(--edge-hi);
+  clip-path:inset(0 var(--r,100%) 0 var(--l,0) round 999px);transform:none !important;transition:clip-path 220ms var(--ease-out)}
+:root[data-theme="light"] .seg .ind,:root[data-theme="light"] .seg:not(.js) button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+
+/* metrics: big, tight figures */
+.mv{font-size:16px;letter-spacing:-.03em}
+.mv.lg,.cell .mv{font-size:24px;letter-spacing:-.04em}
+.mv.xl{font-size:34px;font-weight:600;letter-spacing:-.045em}
+.hm .mv{font-size:21px}
+.mv .u{font-family:var(--font-sans);font-weight:500;color:var(--fg-3)}
+.sp{--c:var(--acc)}
+.sp .a{fill:color-mix(in srgb,var(--c) 14%,transparent)}
+.bar{height:6px;border-radius:999px;background:color-mix(in srgb,var(--fg) 9%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.bar i{border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--acc)) 45%,transparent),var(--c,var(--acc)))}
+
+/* rows, lists */
+.row{padding:12px 18px}
+.srow{padding:14px 18px}
+.need{padding:12px 16px}
+a.row:active,button.row:active,.srow:active{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.ev .rail .dot{box-shadow:0 0 0 3px var(--page)}
+.confirm{background:color-mix(in srgb,var(--warn) 9%,transparent)}
+
+/* tables */
+table.t th,.table th{font-weight:400}
+
+/* settings rows, switch */
+.sw{width:44px;height:26px;border-radius:999px;background:color-mix(in srgb,var(--fg) 14%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.5);transition:background-color 180ms ease}
+.sw::after{top:3px;left:3px;width:20px;height:20px;background:linear-gradient(180deg,#fafafa,#d0d0d0);box-shadow:0 2px 6px rgba(0,0,0,.45);transition:transform 200ms var(--ease-out)}
+.sw[aria-checked="true"]{background:var(--acc)}
+.sw[aria-checked="true"]::after{transform:translateX(18px)}
+.sw:active::after{transform:scaleX(1.15);transform-origin:left center}
+.sw[aria-checked="true"]:active::after{transform:translateX(18px) scaleX(1.15);transform-origin:right center}
+
+/* forms */
+.input,.select,.textarea,input.in,select.in,textarea.in{height:36px;border:0;border-radius:12px;padding:0 13px;background:color-mix(in srgb,var(--fg) 5%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.4),0 0 0 1px var(--line-2)}
+.select,select.in{padding-right:32px;background-position:calc(100% - 16px) 15px,calc(100% - 11px) 15px}
+.textarea,textarea.in{height:auto;padding:10px 13px}
+.input:focus-visible,.select:focus-visible,.textarea:focus-visible,.in:focus-visible{box-shadow:inset 0 1px 2px rgba(0,0,0,.4),0 0 0 1.5px var(--acc)}
+:root[data-theme="light"] .input,:root[data-theme="light"] .select,:root[data-theme="light"] .textarea,:root[data-theme="light"] .in{background:#fff;box-shadow:inset 0 1px 2px rgba(0,0,0,.06),0 0 0 1px var(--line-2)}
+select option{background:#1a1a1a;color:#fff}
+:root[data-theme="light"] select option{background:#fff;color:#000}
+
+/* terminal keys */
+.term{border-radius:var(--r-2)}
+.key{border:0;border-radius:9px;background:linear-gradient(180deg,#2b2b2b,#1f1f1f);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.keys{background:#0b0b0b;border-top:0}
+
+/* ---------- layers: glass ---------- */
+.scrim{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.scrim.light{-webkit-backdrop-filter:none;backdrop-filter:none}
+.inbox,.toast,.cmdk,.modal,.sheet{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 94%,#fff 6%),var(--panel));box-shadow:inset 0 1px 0 var(--edge-hi),0 0 0 1px var(--line-2),var(--sh-3)}
+.inbox{border-radius:24px 24px 0 0}
+@container app (min-width:700px) and (max-width:1199px){.inbox{border-radius:20px}}
+@container app (min-width:1200px){.inbox{border-radius:20px}}
+.toast{border-radius:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:color-mix(in srgb,var(--panel) 92%,transparent)}
+.cmdk{border-radius:20px}
+.cmdk-it{border-radius:10px}
+.cmdk-it[aria-selected="true"]{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.cmdk-foot,.modal-foot,.sheet-f,.ifoot{background:color-mix(in srgb,var(--fg) 3%,transparent)}
+.modal{border-radius:20px}
+.modal-head{font:600 17px var(--font-fig);letter-spacing:-.025em;padding:20px 20px 0}
+.modal-body{padding:8px 20px 18px}
+.sheet{border-radius:24px 24px 0 0}
+.sheet .grab i,.inbox .grab i{width:40px;height:5px;border-radius:3px}
+.sheet-h h2,.ih h2{font:600 16px var(--font-fig);letter-spacing:-.025em}
+@media (min-width:1000px){.sheet{border-radius:22px 0 0 22px;top:8px;bottom:8px}}
+.skeleton,.sk{background:linear-gradient(90deg,color-mix(in srgb,var(--fg) 5%,transparent) 0%,color-mix(in srgb,var(--fg) 10%,transparent) 50%,color-mix(in srgb,var(--fg) 5%,transparent) 100%);background-size:200% 100%}
+
+/* accessibility of materials */
+@media (prefers-reduced-transparency:reduce){
+  .topbar,.tabbar,.toast,.scrim{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+  .tabbar,.topbar{background:var(--panel) !important}
+  .toast{background:var(--panel) !important}
+}
+@media (prefers-contrast:more){
+  .panel,.btn,.chip,.seg,.input,.select,.textarea,.in{box-shadow:0 0 0 1px var(--fg-3) !important}
+}
+@media (prefers-reduced-motion:reduce){
+  .seg .ind,.sw::after,.nav,.tab,.vtabs a{transition:none !important}
+  .nav:active,.sw:active::after{transform:none !important}
+}
+/* a short sheet on desktop is a centred dialog (see openSheet) */
+@media (min-width:1000px){
+  .sheet.as-dialog{top:50%;left:50%;right:auto;bottom:auto;width:min(var(--sheet-w,480px),460px,calc(100vw - 48px));max-height:min(80vh,640px);border-radius:20px;transform:translate(-50%,-50%) scale(.97);opacity:0;transition:transform 220ms var(--ease-out),opacity 180ms ease}
+  .sheet.as-dialog.on{transform:translate(-50%,-50%);opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.sheet.as-dialog,.sheet.as-dialog.on{transform:translate(-50%,-50%) !important}}
+
+/* fingers (v4): 40–44px targets. Last in the file on purpose — the skin above
+   sets desktop sizes and must not shrink these again. */
+@media (pointer:coarse){
+  .btn{height:40px}.btn.sm,.btn--sm{height:36px;padding:0 14px}.btn.lg{height:46px}
+  .ib{width:40px;height:40px}.ib.sm{width:36px;height:36px}
+  .chip{height:36px;padding:0 14px}
+  .seg button,.seg a{height:34px;padding:0 14px}.seg.sm button{height:32px;padding:0 12px}
+  .vtabs a{height:38px;padding:0 16px}
+  .nav{height:42px}
+  .input,.select,.textarea,input.in,select.in,textarea.in{height:42px}
+  .textarea,textarea.in{height:auto}
+  .input.num,.in.num{width:80px}
+  .toast-x{width:36px;height:36px}
+  .key{min-width:44px;height:40px}
+  .wm{padding:10px 0}
+  .sw{width:48px;height:28px}.sw::after{top:3px;left:3px;width:22px;height:22px}.sw[aria-checked="true"]::after{transform:translateX(20px)}.sw[aria-checked="true"]:active::after{transform:translateX(20px) scaleX(1.12)}
+  .sw::before{inset:-8px -2px}
+}
+/* time fields keep their whole value ("11:00 PM") */
+input[type="time"].in,input[type="time"].input{min-width:124px}
+/* texture variety: neighbouring cards never share a pattern */
+.tex:nth-child(4n+2)::before{background-image:url("ui4-mosaic-2.png")}
+.tex:nth-child(4n+3)::before{background-image:url("ui4-mosaic-3.png")}
+.tex:nth-child(4n+4)::before{background-image:url("ui4-mosaic-4.png")}
+
+/* ── v4.1 glides: one sliding indicator per pill strip (ojee-ui3.js adds the
+   .ind and moves it; on touch it can be dragged to another option) ───── */
+.tabbar.js>.tab[aria-current="page"],.vtabs.js>a[aria-current="page"],.side.js>.nav[aria-current="page"],.side.js>.nav[aria-current="page"]:hover{background:none;box-shadow:none}
+.tabbar>.ind,.vtabs>.ind,.side>.ind{position:absolute;z-index:0;pointer-events:none;opacity:0}
+.tabbar>.tab,.vtabs>a,.side>.nav{z-index:1}
+.tabbar>.ind{top:5px;bottom:5px;left:5px;border-radius:16px;background:color-mix(in srgb,var(--fg) 11%,transparent);box-shadow:inset 0 1px 0 var(--edge-hi);
+  clip-path:inset(0 var(--r,100%) 0 var(--l,0) round 16px);transition:clip-path 280ms var(--ease-out),opacity 160ms ease}
+.vtabs>.ind{top:3px;bottom:3px;left:3px;border-radius:999px;background:color-mix(in srgb,var(--fg) 12%,transparent);box-shadow:inset 0 1px 0 var(--edge-hi);
+  clip-path:inset(0 var(--r,100%) 0 var(--l,0) round 999px);transition:clip-path 240ms var(--ease-out),opacity 160ms ease}
+.side{position:relative}
+.side>.ind{left:14px;right:14px;top:0;border-radius:var(--r-2);background:color-mix(in srgb,var(--fg) 9%,transparent);
+  clip-path:inset(var(--l,0) 0 var(--r,100%) 0 round var(--r-2));transition:clip-path 260ms var(--ease-out),opacity 160ms ease}
+:root[data-theme="light"] .vtabs>.ind,:root[data-theme="light"] .tabbar>.ind{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+/* while a finger drags the indicator: the option under it lights up */
+.scrubbing>.ind{filter:brightness(1.3)}
+.scrubbing>[data-hot]{color:var(--fg)}
+.scrubbing>:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]):not([data-hot]){color:var(--fg-3)}
+.tabbar.scrubbing>.tab:not([data-hot]) .i{color:inherit}
+.tabbar.scrubbing>.tab[data-hot] .i{color:var(--acc)}
+.tabbar{touch-action:none}
+.seg>:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"]),.vtabs>a[aria-current="page"]{touch-action:pan-y}
+.tab,.vtabs a,.seg a,.nav{-webkit-touch-callout:none;-webkit-user-drag:none}
+@media (prefers-reduced-motion:reduce){.tabbar>.ind,.vtabs>.ind,.side>.ind{transition:opacity 160ms ease}}
+
+/* phones and tablets: the page runs on under the floating tab bar, and fades
+   out behind it instead of stopping at a hard line */
+@container app (max-width:1199px){
+  .main{grid-row:2 / 4;grid-column:1;--under:calc(var(--tabbar-h) + 8px + var(--safe-b));scroll-padding-bottom:calc(var(--under) + 12px)}
+  .tabbar{grid-row:3;grid-column:1}
+  .page{padding-bottom:calc(28px + var(--under))}
+  .shell::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:5;pointer-events:none;height:calc(var(--tabbar-h) + 56px + var(--safe-b));
+    background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--page) 62%,transparent) 34%,color-mix(in srgb,var(--page) 92%,transparent) 62%,var(--page))}
+  html.rx-open .shell::after,body:has(.cl-grid[data-view="session"]) .shell::after{display:none}
+}
