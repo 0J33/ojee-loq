@@ -14,7 +14,7 @@ from collections import deque
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QFrame, QGridLayout, QSlider, QScrollArea, QMessageBox, QSizePolicy,
-    QProgressBar, QSystemTrayIcon, QMenu, QShortcut, QStackedWidget)
+    QProgressBar, QSystemTrayIcon, QMenu, QShortcut)
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QRectF
 from PyQt5.QtGui import QFont, QIcon, QPainter, QColor, QPen, QKeySequence, QPixmap
 
@@ -348,43 +348,66 @@ SCROLL_STYLE = f"""
 
 # ── Custom Widgets ────────────────────────────────────────────────────
 
-class StackedPages(QStackedWidget):
-    """A QStackedWidget that is as tall as its CURRENT page, not its tallest.
+class StackedPages(QWidget):
+    """One page at a time, and exactly as tall as the CURRENT page.
 
-    The default takes the maximum size hint across every child, which with
-    tabs means the short pages inherit the tall one's height: Battery would
-    render ~400px of content inside an 1100px scroll region, with a scrollbar
-    offering to scroll through nothing. Giving the hidden pages an Ignored
-    size policy is the standard fix.
+    This used to be a QStackedWidget with the hidden pages set to an Ignored
+    size policy. That fixed the size hints but not height-for-width: any
+    word-wrapped label makes the layout height-for-width, the scroll area
+    then sizes its widget by heightForWidth(), and QStackedLayout answers
+    that with the maximum over EVERY page, hidden ones included (QWidgetItem
+    asks the layout directly, so overriding the widget's heightForWidth does
+    nothing). Every tab scrolled as far as the tallest one, Monitor: Power,
+    Battery and System ended in 1400-2000px of empty page.
+
+    A plain box layout holding all pages, with only the current one shown,
+    has none of that: layouts skip hidden widgets in the size hint, the
+    minimum size and height-for-width alike. The QStackedWidget calls the
+    app uses (addWidget, setCurrentIndex, currentIndex, currentWidget,
+    widget, count, currentChanged) are kept.
     """
 
+    currentChanged = pyqtSignal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pages = []
+        self._index = -1
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+
     def addWidget(self, widget):
-        widget.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        index = super().addWidget(widget)
-        if self.count() == 1:
-            self._adopt(0)
-        return index
+        self._pages.append(widget)
+        self.layout().addWidget(widget)
+        widget.setVisible(len(self._pages) == 1)
+        if len(self._pages) == 1:
+            self._index = 0
+        return len(self._pages) - 1
+
+    def count(self):
+        return len(self._pages)
+
+    def widget(self, index):
+        return self._pages[index] if 0 <= index < len(self._pages) else None
+
+    def currentIndex(self):
+        return self._index
+
+    def currentWidget(self):
+        return self.widget(self._index)
 
     def setCurrentIndex(self, index):
-        super().setCurrentIndex(index)
-        self._adopt(index)
-
-    def _adopt(self, index):
-        for i in range(self.count()):
-            w = self.widget(i)
-            if i == index:
-                w.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-            else:
-                w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        self.updateGeometry()
-
-    def sizeHint(self):
-        w = self.currentWidget()
-        return w.sizeHint() if w else super().sizeHint()
-
-    def minimumSizeHint(self):
-        w = self.currentWidget()
-        return w.minimumSizeHint() if w else super().minimumSizeHint()
+        if not (0 <= index < len(self._pages)) or index == self._index:
+            return
+        old = self.currentWidget()
+        self._index = index
+        # show the new page before hiding the old one so the container never
+        # collapses to nothing for a frame (and the scroll position holds)
+        self._pages[index].show()
+        if old is not None:
+            old.hide()
+        self.currentChanged.emit(index)
 
 
 def _chrome_label(text, color=None, size=12, mono=False):
