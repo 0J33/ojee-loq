@@ -1401,6 +1401,15 @@ class LOQControl(QWidget):
         self._setup_tray()
         self._setup_shortcuts()
         self._auto_apply_oc()
+        # The factory PL1, read before ours is applied: Auto goes back to it.
+        # (A restart while our limit is in force would read ours, so the first
+        # value seen is kept in the config.)
+        self._tdp_factory = self.cfg.get('cpu_power_factory') or (
+            self.rapl[0] if self.rapl and not self.cfg.get('cpu_power_limit') else None)
+        self._restore_tdp()
+        self._tdp_timer = QTimer(self)
+        self._tdp_timer.timeout.connect(self._enforce_tdp)
+        self._tdp_timer.start(10_000)
         # Restore slider positions from config — only when auto-apply is on,
         # because only then were those values actually applied. Otherwise the
         # sliders would show an overclock that is not in effect.
@@ -3111,6 +3120,8 @@ class LOQControl(QWidget):
     def set_profile(self, mode):
         run_cmd(f'echo {mode} > /sys/firmware/acpi/platform_profile')
         self.refresh_profile()
+        # A profile switch makes the firmware set its own PL1.
+        QTimer.singleShot(1500, self._enforce_tdp)
 
     def set_gpu_mode(self, mode):
         current = run_output(['prime-select', 'query'])
@@ -3219,17 +3230,55 @@ class LOQControl(QWidget):
             freq = MEM_LEVELS[mc_idx]
             run_cmd(f'nvidia-smi -lmc {freq},{freq}')
 
-    def _apply_tdp(self):
-        v = self.tdp_slider.value()
+    def _write_tdp(self, watts):
         run_cmd(
-            f'echo {v * 1000000} > '
+            f'echo {int(watts) * 1000000} > '
             f'{RAPL}/constraint_0_power_limit_uw')
 
+    def _apply_tdp(self):
+        # The firmware puts PL1 back to its own value on every boot and on
+        # some profile / power-source changes, so the setting lives in the
+        # config and is put back from there (start-up, profile switch, and a
+        # check every few seconds) rather than being read off the hardware.
+        v = self.tdp_slider.value()
+        if 'cpu_power_factory' not in self.cfg and getattr(self, '_tdp_factory', None):
+            self.cfg['cpu_power_factory'] = int(self._tdp_factory)
+        self.cfg['cpu_power_limit'] = int(v)
+        save_config(self.cfg)
+        self._write_tdp(v)
+
     def _cpu_tdp_auto(self):
-        v = self.rapl[0] if self.rapl else self.tdp_slider.value()
-        run_cmd(
-            f'echo {v * 1000000} > '
-            f'{RAPL}/constraint_0_power_limit_uw')
+        self.cfg.pop('cpu_power_limit', None)
+        save_config(self.cfg)
+        v = getattr(self, '_tdp_factory', None) or (self.rapl[1] if self.rapl else self.tdp_slider.value())
+        self._write_tdp(v)
+
+    def _restore_tdp(self):
+        """Show and apply the saved CPU power limit, if there is one."""
+        want = self.cfg.get('cpu_power_limit')
+        if not (self.rapl and getattr(self, 'tdp_slider', None) is not None and want):
+            return
+        want = max(self.tdp_slider.minimum(), min(self.tdp_slider.maximum(), int(want)))
+        self.tdp_slider.blockSignals(True)
+        self.tdp_slider.setValue(want)
+        self.tdp_slider.blockSignals(False)
+        self.tdp_val.setText(f'{want} W')
+        btn = getattr(self, 'tdp_auto_btn', None)
+        if btn is not None and hasattr(btn, '_update_active'):
+            btn._update_active(want)
+        self._enforce_tdp()
+
+    def _enforce_tdp(self):
+        """Put the saved CPU power limit back if the firmware replaced it."""
+        want = self.cfg.get('cpu_power_limit')
+        if not (self.rapl and want):
+            return
+        try:
+            cur_w = int(read_sys(f'{RAPL}/constraint_0_power_limit_uw') or '0') // 1000000
+        except (TypeError, ValueError):
+            cur_w = None
+        if cur_w != int(want):
+            self._write_tdp(want)
 
     def set_kbd(self, val):
         run_cmd(
